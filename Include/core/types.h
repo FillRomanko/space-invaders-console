@@ -12,7 +12,7 @@ static constexpr int MAX_PLAY_HEIGHT = 180;  // ~150
 static constexpr int MAX_BULLETS        = 112;  // 7 массивов по 16 пуль
 static constexpr int MAX_ENEMIES        = 64;
 static constexpr int MAX_POWERUPS       = 32;
-static constexpr int MAX_SAVES          = 16;
+static constexpr int MAX_SAVES          = 1000;  // effectively unlimited
 static constexpr int MAX_LEADERBOARD    = 10;
 static constexpr int MAX_NAME_LEN       = 32;
 static constexpr int MAX_PATH_LEN       = 260;
@@ -296,6 +296,7 @@ struct AppState {
 
     // Автосохранение
     uint32_t autosaveTimer;
+    char autosaveFilename[MAX_PATH_LEN]; // имя текущего файла автосохранения
 
     // Музыка
     uint8_t currentMusicTrack;

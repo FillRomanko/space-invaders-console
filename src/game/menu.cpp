@@ -183,8 +183,8 @@ void menu_handle_saves(AppState* app, const InputState* input) {
 
     if ((input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) && count > 0) {
         audio_play_sound(app, SND_MENU_SELECT);
-        // Загружаем сохранение
-        if (saves_load_slot(app, app->menuSelection)) {
+        // Загружаем сохранение по индексу
+        if (saves_load_by_index(app, app->menuSelection)) {
             // Игра запустится из превью в game_tick
             app->game.show_save_preview = 1;
             // Переход в игру -> мелкий шрифт
@@ -220,6 +220,8 @@ void menu_handle_change_name(AppState* app, const InputState* input) {
         audio_play_sound(app, SND_MENU_SELECT);
         strncpy_s(app->playerName, g_nameInput, MAX_NAME_LEN);
         strncpy_s(app->game.player_name, g_nameInput, MAX_NAME_LEN);
+        // Сбрасываем имя файла автосохранения при смене имени
+        app->autosaveFilename[0] = '\0';
         g_nameInputLen = 0;
         game_exit_to_menu(app);
         return;

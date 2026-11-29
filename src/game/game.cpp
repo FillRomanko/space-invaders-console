@@ -674,7 +674,11 @@ void game_toggle_pause(AppState* app) {
 void game_exit_to_menu(AppState* app) {
     GameState* gs = &app->game;
 
-    saves_autosave(app);
+    // Автосохранение только если мы были в игре (не в меню)
+    if (gs->in_menu == 0) {
+        saves_autosave(app);
+    }
+
     audio_stop_music(app);
     audio_play_music(app, MUS_MENU_1);
 
