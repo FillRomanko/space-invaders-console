@@ -1,5 +1,5 @@
-#include "../../Include/core/save_system.h"
-#include "../../Include/core/types.h"
+#include "core/save_system.h"
+#include "core/types.h"
 #include <windows.h>
 #include <cstring>
 #include <cstdio>

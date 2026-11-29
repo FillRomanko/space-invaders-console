@@ -1,5 +1,5 @@
-#include "../../Include/core/input.h"
-#include "../../Include/core/types.h"
+#include "core/input.h"
+#include "core/types.h"
 #include <windows.h>
 #include <cstring>
 

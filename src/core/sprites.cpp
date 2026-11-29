@@ -1,4 +1,4 @@
-#include "../../Include/core/sprites.h"
+#include "core/sprites.h"
 #include <cstring>
 
 // Спрайт игрока (из player.txt) - 31 строка

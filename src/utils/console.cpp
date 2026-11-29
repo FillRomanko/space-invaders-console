@@ -1,16 +1,15 @@
-﻿#include "../../../Include/platform/win32/console_utils_win32.h"
-#include "../../../include/utils/console_utils.h"
+#include "console.h"
 #include <cstdio>
 
 // Внутренняя функция: применяет шрифт к буферу и возвращает новый размер окна
-static bool ApplyFontToBuffer(HANDLE hBuffer, win32_console::FontMode mode, int* outCols, int* outRows) {
+static bool ApplyFontToBuffer(HANDLE hBuffer, console::FontMode mode, int* outCols, int* outRows) {
     CONSOLE_FONT_INFOEX font{};
     font.cbSize = sizeof(font);
     font.nFont = 0;
     font.FontFamily = FF_DONTCARE;
     font.FontWeight = FW_NORMAL;
 
-    if (mode == win32_console::FONT_MODE_MENU) {
+    if (mode == console::FONT_MODE_MENU) {
         // Меню: крупный шрифт — 10x20 Consolas (читаемо, достаточно места для меню)
         font.dwFontSize.X = 10;
         font.dwFontSize.Y = 20;
@@ -24,7 +23,7 @@ static bool ApplyFontToBuffer(HANDLE hBuffer, win32_console::FontMode mode, int*
 
     if (!SetCurrentConsoleFontEx(hBuffer, FALSE, &font)) {
         // Фоллбэк: пробуем Consolas для обоих режимов
-        if (mode == win32_console::FONT_MODE_MENU) {
+        if (mode == console::FONT_MODE_MENU) {
             font.dwFontSize.X = 8;
             font.dwFontSize.Y = 16;
         } else {
@@ -67,7 +66,7 @@ static bool ApplyFontToBuffer(HANDLE hBuffer, win32_console::FontMode mode, int*
     return true;
 }
 
-bool console_utils::InitializeConsole(int cols, int rows) {
+bool console::InitializeConsole(int cols, int rows) {
     if (cols <= 0 || rows <= 0) {
         return false;
     }
@@ -200,12 +199,12 @@ bool console_utils::InitializeConsole(int cols, int rows) {
     return true;
 }
 
-bool win32_console::SetConsoleFontMode(HANDLE hBuffer, FontMode mode, int* outCols, int* outRows) {
+bool console::SetConsoleFontMode(HANDLE hBuffer, FontMode mode, int* outCols, int* outRows) {
     return ApplyFontToBuffer(hBuffer, mode, outCols, outRows);
 }
 
 // Только смена шрифта БЕЗ ресайза окна/буфера (для вторичного буфера двойной буферизации).
-bool win32_console::SetConsoleFontOnly(HANDLE hBuffer, FontMode mode) {
+bool console::SetConsoleFontOnly(HANDLE hBuffer, FontMode mode) {
     CONSOLE_FONT_INFOEX font{};
     font.cbSize = sizeof(font);
     font.nFont = 0;

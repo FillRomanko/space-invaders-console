@@ -1,10 +1,10 @@
-#include "../../Include/core/renderer.h"
-#include "../../Include/core/types.h"
-#include "../../Include/core/sprites.h"
-#include "../../Include/core/leaderboard.h"
-#include "../../Include/core/menu.h"
-#include "../../Include/core/save_system.h"
-#include "../../Include/platform/win32/console_utils_win32.h"
+#include "core/renderer.h"
+#include "core/types.h"
+#include "core/sprites.h"
+#include "core/leaderboard.h"
+#include "core/menu.h"
+#include "core/save_system.h"
+#include "utils/console.h"
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
@@ -49,7 +49,7 @@ void renderer_update_font(AppState* app) {
         }
     }
 
-    win32_console::FontMode desiredMode = isLargeFontMenu ? win32_console::FONT_MODE_MENU : win32_console::FONT_MODE_GAME;
+    console::FontMode desiredMode = isLargeFontMenu ? console::FONT_MODE_MENU : console::FONT_MODE_GAME;
 
     // Если режим не менялся — ничего не делаем
     if (app->currentFontMode == static_cast<uint8_t>(desiredMode)) {
@@ -58,8 +58,8 @@ void renderer_update_font(AppState* app) {
 
     // Меняем шрифт на ОБОИХ буферах двойной буферизации
     int newCols = 0, newRows = 0;
-    bool ok0 = win32_console::SetConsoleFontMode(app->hBuffer[0], desiredMode, &newCols, &newRows);
-    bool ok1 = win32_console::SetConsoleFontMode(app->hBuffer[1], desiredMode, &newCols, &newRows);
+    bool ok0 = console::SetConsoleFontMode(app->hBuffer[0], desiredMode, &newCols, &newRows);
+    bool ok1 = console::SetConsoleFontMode(app->hBuffer[1], desiredMode, &newCols, &newRows);
 
     if (!ok0 || !ok1) {
         // Не удалось сменить шрифт — остаёмся в старом режиме
@@ -101,7 +101,7 @@ void renderer_update_font(AppState* app) {
 // isLargeFont = true -> крупный шрифт для меню (MENU_MAIN, HIGHSCORES, SAVES, CHANGE_NAME, GAME_OVER)
 // isLargeFont = false -> мелкий шрифт для игры и паузы
 void renderer_set_font_mode(AppState* app, bool isLargeFont) {
-    win32_console::FontMode desiredMode = isLargeFont ? win32_console::FONT_MODE_MENU : win32_console::FONT_MODE_GAME;
+    console::FontMode desiredMode = isLargeFont ? console::FONT_MODE_MENU : console::FONT_MODE_GAME;
 
     // Если режим не менялся — ничего не делаем
     if (app->currentFontMode == static_cast<uint8_t>(desiredMode)) {
@@ -110,7 +110,7 @@ void renderer_set_font_mode(AppState* app, bool isLargeFont) {
 
     // Один консольный буфер — меняем шрифт на нём с ресайзом окна
     int newCols = 0, newRows = 0;
-    bool ok = win32_console::SetConsoleFontMode(app->hConsole, desiredMode, &newCols, &newRows);
+    bool ok = console::SetConsoleFontMode(app->hConsole, desiredMode, &newCols, &newRows);
 
     if (!ok) {
         return;

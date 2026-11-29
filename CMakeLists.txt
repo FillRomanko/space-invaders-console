@@ -2,9 +2,14 @@
 
 project(space_invaders_console
         VERSION 0.1.0
-        DESCRIPTION "Console Space Invaders (Win32/POSIX, no STL, 64KB budget)"
+        DESCRIPTION "Console Space Invaders (Windows only, no STL, 64KB budget)"
         LANGUAGES CXX
 )
+
+# Windows-only check
+if(NOT WIN32)
+    message(FATAL_ERROR "This project only supports Windows. POSIX/Linux/macOS are not supported.")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -22,7 +27,6 @@ if(CMAKE_SIZEOF_VOID_P EQUAL 4)
 endif()
 
 option(BUILD_TESTS          "Build unit tests"                                OFF)
-option(USE_NCURSES          "Use ncurses on POSIX (else raw termios)"         OFF)
 option(USE_MINI_AUDIO       "Use miniaudio single-header for audio (all OS)"  OFF)
 option(ENABLE_STRICT_WARNINGS "Enable -Werror / /WX"                          ON)
 option(STATIC_RUNTIME "Link runtime statically (standalone .exe, no DLLs)"    OFF)
@@ -99,7 +103,7 @@ set(COMMON_SOURCES
 )
 
 set(COMMON_HEADERS
-        Include/utils/console_utils.h
+        Include/utils/console.h
         Include/core/types.h
         Include/core/renderer.h
         Include/core/input.h
@@ -115,66 +119,12 @@ set(PLATFORM_SOURCES   "")
 set(PLATFORM_LIBRARIES "")
 set(PLATFORM_INCLUDE_DIRS "")
 
-if(WIN32)
-    message(STATUS "Configuring for Windows (Win32 backend)")
-    list(APPEND PLATFORM_SOURCES
-            include/platform/win32/console_utils_win32.h
-            src/platform/win32/console_utils_win32.cpp
-            #src/platform/win32/TimerWin32.cpp
-            #src/platform/win32/RawMemoryWin32.cpp
-            #src/platform/audio/AudioWin32.cpp
-    )
-    list(APPEND PLATFORM_LIBRARIES winmm)
-
-elseif(APPLE)
-    message(STATUS "Configuring for macOS (POSIX backend)")
-    list(APPEND PLATFORM_SOURCES
-            src/platform/posix/console_utils_posix.cpp
-            Include/platform/posix/console_utils_posix.h
-    )
-    find_library(CORE_AUDIO_LIB      CoreAudio      REQUIRED)
-    find_library(AUDIO_TOOLBOX_LIB   AudioToolbox   REQUIRED)
-    find_library(CORE_FOUNDATION_LIB CoreFoundation REQUIRED)
-    list(APPEND PLATFORM_LIBRARIES
-            ${CORE_AUDIO_LIB} ${AUDIO_TOOLBOX_LIB} ${CORE_FOUNDATION_LIB})
-
-    if(USE_NCURSES)
-        find_package(Curses REQUIRED)
-        list(APPEND PLATFORM_INCLUDE_DIRS ${CURSES_INCLUDE_DIRS})
-        list(APPEND PLATFORM_LIBRARIES    ${CURSES_LIBRARIES})
-        add_compile_definitions(USE_NCURSES=1)
-    endif()
-
-elseif(UNIX)
-    message(STATUS "Configuring for Linux (POSIX backend)")
-    list(APPEND PLATFORM_SOURCES
-            src/platform/posix/console_utils_posix.cpp
-            Include/platform/posix/console_utils_posix.h
-    )
-    find_package(Threads REQUIRED)
-    list(APPEND PLATFORM_LIBRARIES ${CMAKE_THREAD_LIBS_INIT})
-
-    if(USE_NCURSES)
-        find_package(Curses REQUIRED)
-        list(APPEND PLATFORM_INCLUDE_DIRS ${CURSES_INCLUDE_DIRS})
-        list(APPEND PLATFORM_LIBRARIES    ${CURSES_LIBRARIES})
-        add_compile_definitions(USE_NCURSES=1)
-    endif()
-
-    find_package(ALSA QUIET)
-    if(ALSA_FOUND)
-        message(STATUS "ALSA found — using it for audio backend")
-        list(APPEND PLATFORM_INCLUDE_DIRS ${ALSA_INCLUDE_DIRS})
-        list(APPEND PLATFORM_LIBRARIES    ${ALSA_LIBRARIES})
-        add_compile_definitions(USE_ALSA=1)
-    else()
-        message(WARNING "ALSA not found. Linux audio will use external `aplay` or be disabled.")
-    endif()
-
-else()
-    message(FATAL_ERROR "Unsupported platform: ${CMAKE_SYSTEM_NAME}")
-endif()
-
+# Windows-only build
+message(STATUS "Configuring for Windows (Win32 backend)")
+list(APPEND PLATFORM_SOURCES
+        src/utils/console.cpp
+)
+list(APPEND PLATFORM_LIBRARIES winmm)
 
 if(USE_MINI_AUDIO)
     message(STATUS "Overriding audio backend with miniaudio (single-header)")
@@ -219,7 +169,6 @@ message(STATUS "  Build type            : ${CMAKE_BUILD_TYPE}")
 message(STATUS "  C++ standard          : ${CMAKE_CXX_STANDARD}")
 message(STATUS "  Platform              : ${CMAKE_SYSTEM_NAME}")
 message(STATUS "  Compiler              : ${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}")
-message(STATUS "  USE_NCURSES           : ${USE_NCURSES}")
 message(STATUS "  USE_MINI_AUDIO        : ${USE_MINI_AUDIO}")
 message(STATUS "  ENABLE_STRICT_WARNINGS: ${ENABLE_STRICT_WARNINGS}")
 message(STATUS "  ENABLE_ASAN           : ${ENABLE_ASAN}")

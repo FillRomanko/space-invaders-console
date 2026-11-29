@@ -1,4 +1,4 @@
-﻿#include "utils/console_utils.h"
+﻿#include "utils/console.h"
 #include "core/types.h"
 #include "core/renderer.h"
 #include "core/input.h"
@@ -26,7 +26,7 @@ int main() {
     const int PLAY_WIDTH = 300;
     const int PLAY_HEIGHT = 150;
 
-    if (!console_utils::InitializeConsole(PLAY_WIDTH + 2, PLAY_HEIGHT + 2)) {
+    if (!console::InitializeConsole(PLAY_WIDTH + 2, PLAY_HEIGHT + 2)) {
         return 1;
     }
 
@@ -87,7 +87,7 @@ int main() {
     app.shouldExit = 0;
 
     // Initialize font mode tracking: InitializeConsole sets up small (game) font (FONT_MODE_GAME = 1).
-    app.currentFontMode = 1; // win32_console::FONT_MODE_GAME
+    app.currentFontMode = 1; // console::FONT_MODE_GAME
 
     // Главное меню -> крупный шрифт (явный вызов)
     renderer_set_font_mode(&app, true);

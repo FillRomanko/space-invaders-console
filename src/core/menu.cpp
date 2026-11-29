@@ -1,11 +1,11 @@
-#include "../../Include/core/menu.h"
-#include "../../Include/core/game.h"
-#include "../../Include/core/types.h"
-#include "../../Include/core/audio.h"
-#include "../../Include/core/save_system.h"
-#include "../../Include/core/leaderboard.h"
-#include "../../Include/core/input.h"
-#include "../../Include/core/renderer.h"
+#include "core/menu.h"
+#include "core/game.h"
+#include "core/types.h"
+#include "core/audio.h"
+#include "core/save_system.h"
+#include "core/leaderboard.h"
+#include "core/input.h"
+#include "core/renderer.h"
 #include <cstring>
 #include <cstdio>
 

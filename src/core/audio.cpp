@@ -1,4 +1,4 @@
-#include "../../Include/core/audio.h"
+#include "core/audio.h"
 #include <windows.h>
 #include <mmsystem.h>
 #include <cstdlib>
