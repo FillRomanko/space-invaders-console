@@ -1,8 +1,8 @@
 #ifndef SPACE_INVADERS_GAME_H
 #define SPACE_INVADERS_GAME_H
 
-#include "types.h"
-#include "input.h"
+#include "../../Include/core/types.h"
+#include "../../Include/input/input.h"
 
 // Инициализация новой игры
 void game_init_new(AppState* app, GameMode mode);

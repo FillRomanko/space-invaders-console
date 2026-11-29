@@ -1,7 +1,7 @@
 #ifndef SPACE_INVADERS_LEADERBOARD_H
 #define SPACE_INVADERS_LEADERBOARD_H
 
-#include "types.h"
+#include "core/types.h"
 
 // Инициализация таблицы рекордов
 bool leaderboard_init(AppState* app);

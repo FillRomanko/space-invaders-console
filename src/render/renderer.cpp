@@ -1,10 +1,10 @@
-#include "core/renderer.h"
+#include "render/renderer.h"
 #include "core/types.h"
-#include "core/sprites.h"
-#include "core/leaderboard.h"
-#include "core/menu.h"
-#include "core/save_system.h"
-#include "utils/console.h"
+#include "render/sprites.h"
+#include "data/leaderboard.h"
+#include "game/menu.h"
+#include "data/save_system.h"
+#include "render/console.h"
 #include <windows.h>
 #include <cstdio>
 #include <cstring>

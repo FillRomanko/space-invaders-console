@@ -1,7 +1,7 @@
 #ifndef SPACE_INVADERS_AUDIO_H
 #define SPACE_INVADERS_AUDIO_H
 
-#include "types.h"
+#include "../../Include/core/types.h"
 #include <windows.h>
 
 // Идентификаторы звуков

@@ -1,7 +1,7 @@
 #ifndef SPACE_INVADERS_SAVE_SYSTEM_H
 #define SPACE_INVADERS_SAVE_SYSTEM_H
 
-#include "types.h"
+#include "core/types.h"
 #include <windows.h>
 
 // Инициализация системы сохранений

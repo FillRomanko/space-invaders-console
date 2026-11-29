@@ -1,4 +1,4 @@
-#include "core/leaderboard.h"
+#include "data/leaderboard.h"
 #include "core/types.h"
 #include <windows.h>
 #include <cstring>

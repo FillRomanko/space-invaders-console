@@ -1,8 +1,8 @@
 #ifndef SPACE_INVADERS_MENU_H
 #define SPACE_INVADERS_MENU_H
 
-#include "types.h"
-#include "input.h"
+#include "../../Include/core/types.h"
+#include "../../Include/input/input.h"
 
 // Пункты главного меню
 enum MainMenuItem : uint8_t {

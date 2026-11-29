@@ -1,7 +1,7 @@
 #ifndef SPACE_INVADERS_INPUT_H
 #define SPACE_INVADERS_INPUT_H
 
-#include "types.h"
+#include "../../Include/core/types.h"
 
 // Коды клавиш (виртуальные коды Win32)
 enum KeyCode : WORD {

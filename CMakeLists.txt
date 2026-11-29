@@ -92,58 +92,45 @@ endif()
 
 set(COMMON_SOURCES
         src/main.cpp
-        src/core/renderer.cpp
-        src/core/input.cpp
-        src/core/audio.cpp
-        src/core/game.cpp
-        src/core/menu.cpp
-        src/core/save_system.cpp
-        src/core/leaderboard.cpp
-        src/core/sprites.cpp
+        src/game/game.cpp
+        src/game/menu.cpp
+        src/render/renderer.cpp
+        src/render/sprites.cpp
+        src/render/console.cpp
+        src/audio/audio.cpp
+        src/input/input.cpp
+        src/data/save_system.cpp
+        src/data/leaderboard.cpp
 )
 
 set(COMMON_HEADERS
-        Include/utils/console.h
         Include/core/types.h
-        Include/core/renderer.h
-        Include/core/input.h
-        Include/core/audio.h
-        Include/core/game.h
-        Include/core/menu.h
-        Include/core/save_system.h
-        Include/core/leaderboard.h
-        Include/core/sprites.h
+        Include/render/renderer.h
+        Include/render/sprites.h
+        Include/render/console.h
+        Include/input/input.h
+        Include/audio/audio.h
+        Include/game/game.h
+        Include/game/menu.h
+        Include/data/save_system.h
+        Include/data/leaderboard.h
 )
 
-set(PLATFORM_SOURCES   "")
-set(PLATFORM_LIBRARIES "")
-set(PLATFORM_INCLUDE_DIRS "")
-
-# Windows-only build
-message(STATUS "Configuring for Windows (Win32 backend)")
-list(APPEND PLATFORM_SOURCES
-        src/utils/console.cpp
-)
-list(APPEND PLATFORM_LIBRARIES winmm)
+set(PLATFORM_LIBRARIES winmm)
 
 if(USE_MINI_AUDIO)
     message(STATUS "Overriding audio backend with miniaudio (single-header)")
-    list(REMOVE_ITEM PLATFORM_SOURCES
-            #src/platform/win32/AudioWin32.cpp
-    )
-    list(APPEND PLATFORM_SOURCES src/platform/audio/AudioMiniaudio.cpp)
+    list(APPEND COMMON_SOURCES src/audio/AudioMiniaudio.cpp)
     add_compile_definitions(USE_MINI_AUDIO=1)
 endif()
 
 add_executable(space_invaders
         ${COMMON_SOURCES}
         ${COMMON_HEADERS}
-        ${PLATFORM_SOURCES}
 )
 
 target_include_directories(space_invaders PRIVATE
         ${CMAKE_SOURCE_DIR}/include
-        ${PLATFORM_INCLUDE_DIRS}
 )
 
 if(PLATFORM_LIBRARIES)

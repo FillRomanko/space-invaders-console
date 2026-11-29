@@ -1,7 +1,7 @@
 #ifndef SPACE_INVADERS_RENDERER_H
 #define SPACE_INVADERS_RENDERER_H
 
-#include "types.h"
+#include "../../Include/core/types.h"
 
 // Инициализация рендерера (создание второго буфера)
 bool renderer_init(AppState* app);

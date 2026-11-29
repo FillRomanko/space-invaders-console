@@ -1,4 +1,4 @@
-#include "console.h"
+#include "../../Include/render/console.h"
 #include <cstdio>
 
 // Внутренняя функция: применяет шрифт к буферу и возвращает новый размер окна
