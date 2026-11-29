@@ -25,47 +25,96 @@ static const char* get_leaderboard_file(GameMode mode) {
     return (mode == MODE_NORMAL) ? LEADERBOARD_FILE_NORMAL : LEADERBOARD_FILE_DEFENSE;
 }
 
-bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, uint32_t score) {
-    const char* filename = get_leaderboard_file(mode);
-
-    // Читаем текущую таблицу
-    LeaderboardEntry entries[MAX_LEADERBOARD];
-    int count = 0;
-
+// Вспомогательная: читает все записи из файла (без лимита)
+static int read_all_entries(const char* filename, LeaderboardEntry** out_entries) {
     HANDLE hFile = CreateFileA(filename,
         GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
 
-    if (hFile != INVALID_HANDLE_VALUE) {
-        LeaderboardEntry entry;
-        DWORD read;
-        while (count < MAX_LEADERBOARD && ReadFile(hFile, &entry, sizeof(LeaderboardEntry), &read, NULL) && read == sizeof(LeaderboardEntry)) {
-            saves_decrypt(&entry, sizeof(LeaderboardEntry), LEADERBOARD_KEY, strlen(LEADERBOARD_KEY));
-            if (entry.magic == LEADERBOARD_MAGIC) {
-                size_t dataSize = offsetof(LeaderboardEntry, checksum);
-                if (saves_checksum(&entry, dataSize) == entry.checksum) {
-                    entries[count++] = entry;
-                }
+    if (hFile == INVALID_HANDLE_VALUE) {
+        *out_entries = nullptr;
+        return 0;
+    }
+
+    // Считаем количество записей
+    LARGE_INTEGER fileSize;
+    GetFileSizeEx(hFile, &fileSize);
+    int max_possible = static_cast<int>(fileSize.QuadPart / sizeof(LeaderboardEntry));
+
+    // Выделяем буфер
+    LeaderboardEntry* entries = static_cast<LeaderboardEntry*>(malloc(max_possible * sizeof(LeaderboardEntry)));
+    if (!entries) {
+        CloseHandle(hFile);
+        *out_entries = nullptr;
+        return 0;
+    }
+
+    int count = 0;
+    LeaderboardEntry entry;
+    DWORD read;
+    while (ReadFile(hFile, &entry, sizeof(LeaderboardEntry), &read, NULL) && read == sizeof(LeaderboardEntry)) {
+        saves_decrypt(&entry, sizeof(LeaderboardEntry), LEADERBOARD_KEY, strlen(LEADERBOARD_KEY));
+        if (entry.magic == LEADERBOARD_MAGIC) {
+            size_t dataSize = offsetof(LeaderboardEntry, checksum);
+            if (saves_checksum(&entry, dataSize) == entry.checksum) {
+                entries[count++] = entry;
             }
         }
-        CloseHandle(hFile);
     }
+    CloseHandle(hFile);
 
-    // Проверяем, попадает ли в топ
-    int insertPos = -1;
+    *out_entries = entries;
+    return count;
+}
+
+// Сравнение для сортировки по убыванию score, при равенстве - по timestamp (старые выше)
+static int compare_entries_desc(const void* a, const void* b) {
+    const LeaderboardEntry* ea = static_cast<const LeaderboardEntry*>(a);
+    const LeaderboardEntry* eb = static_cast<const LeaderboardEntry*>(b);
+    if (eb->score > ea->score) return 1;
+    if (ea->score > eb->score) return -1;
+    // При равном score - старые записи выше (по timestamp)
+    if (eb->timestamp > ea->timestamp) return 1;
+    if (ea->timestamp > eb->timestamp) return -1;
+    return 0;
+}
+
+bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, uint32_t score) {
+    const char* filename = get_leaderboard_file(mode);
+
+    // Читаем все текущие записи
+    LeaderboardEntry* entries = nullptr;
+    int count = read_all_entries(filename, &entries);
+
+    // Находим лучший скор текущего игрока (если есть)
+    int best_existing_idx = -1;
+    uint32_t best_existing_score = 0;
     for (int i = 0; i < count; ++i) {
-        if (score > entries[i].score) {
-            insertPos = i;
-            break;
+        if (strcmp(entries[i].name, name) == 0) {
+            if (entries[i].score > best_existing_score) {
+                best_existing_score = entries[i].score;
+                best_existing_idx = i;
+            }
         }
     }
 
-    if (insertPos == -1 && count >= MAX_LEADERBOARD) {
-        return false; // Не в топе
+    // Если новый скор не лучше лучшего существующего - не добавляем
+    if (score <= best_existing_score) {
+        free(entries);
+        return false;
     }
+
+    // Удаляем ВСЕ записи этого игрока
+    int write_idx = 0;
+    for (int i = 0; i < count; ++i) {
+        if (strcmp(entries[i].name, name) != 0) {
+            entries[write_idx++] = entries[i];
+        }
+    }
+    count = write_idx;
 
     // Создаем новую запись
     LeaderboardEntry newEntry;
-    std::memset(&newEntry, 0, sizeof(newEntry));
+    std::memset(&newEntry, 0, sizeof(LeaderboardEntry));
     newEntry.magic = LEADERBOARD_MAGIC;
     strncpy_s(newEntry.name, name, MAX_NAME_LEN);
     newEntry.score = score;
@@ -74,24 +123,22 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
     size_t dataSize = offsetof(LeaderboardEntry, checksum);
     newEntry.checksum = saves_checksum(&newEntry, dataSize);
 
-    // Сдвигаем массив
-    if (count < MAX_LEADERBOARD) {
-        count++;
-    }
-    for (int i = count - 1; i > insertPos; --i) {
-        entries[i] = entries[i - 1];
-    }
-    if (insertPos >= 0) {
-        entries[insertPos] = newEntry;
-    } else {
-        entries[count - 1] = newEntry;
-    }
+    // Добавляем в массив
+    entries = static_cast<LeaderboardEntry*>(realloc(entries, (count + 1) * sizeof(LeaderboardEntry)));
+    if (!entries) return false;
+    entries[count++] = newEntry;
 
-    // Записываем обратно
-    hFile = CreateFileA(filename,
+    // Сортируем по убыванию score (при равенстве - старые выше)
+    qsort(entries, count, sizeof(LeaderboardEntry), compare_entries_desc);
+
+    // Записываем ВСЕ записи обратно в файл
+    HANDLE hFile = CreateFileA(filename,
         GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
 
-    if (hFile == INVALID_HANDLE_VALUE) return false;
+    if (hFile == INVALID_HANDLE_VALUE) {
+        free(entries);
+        return false;
+    }
 
     for (int i = 0; i < count; ++i) {
         LeaderboardEntry enc = entries[i];
@@ -101,32 +148,49 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
     }
 
     CloseHandle(hFile);
+    free(entries);
     return true;
 }
 
 int leaderboard_get(AppState* /*app*/, GameMode mode, LeaderboardEntry* out_entries, int max_entries) {
     const char* filename = get_leaderboard_file(mode);
 
-    int count = 0;
-    HANDLE hFile = CreateFileA(filename,
-        GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    LeaderboardEntry* entries = nullptr;
+    int count = read_all_entries(filename, &entries);
 
-    if (hFile == INVALID_HANDLE_VALUE) return 0;
+    // Сортируем по убыванию score
+    qsort(entries, count, sizeof(LeaderboardEntry), compare_entries_desc);
 
-    LeaderboardEntry entry;
-    DWORD read;
-    while (count < max_entries && ReadFile(hFile, &entry, sizeof(LeaderboardEntry), &read, NULL) && read == sizeof(LeaderboardEntry)) {
-        saves_decrypt(&entry, sizeof(LeaderboardEntry), LEADERBOARD_KEY, strlen(LEADERBOARD_KEY));
-        if (entry.magic == LEADERBOARD_MAGIC) {
-            size_t dataSize = offsetof(LeaderboardEntry, checksum);
-            if (saves_checksum(&entry, dataSize) == entry.checksum) {
-                out_entries[count++] = entry;
-            }
+    // Копируем только запрошенное количество
+    int copy_count = (count < max_entries) ? count : max_entries;
+    for (int i = 0; i < copy_count; ++i) {
+        out_entries[i] = entries[i];
+    }
+
+    free(entries);
+    return copy_count;
+}
+
+// Новая функция: получить ранг игрока (1-based, или 0 если нет в таблице)
+int leaderboard_get_rank(AppState* /*app*/, GameMode mode, const char* name) {
+    const char* filename = get_leaderboard_file(mode);
+
+    LeaderboardEntry* entries = nullptr;
+    int count = read_all_entries(filename, &entries);
+
+    // Сортируем по убыванию score
+    qsort(entries, count, sizeof(LeaderboardEntry), compare_entries_desc);
+
+    int rank = 0;
+    for (int i = 0; i < count; ++i) {
+        if (strcmp(entries[i].name, name) == 0) {
+            rank = i + 1; // 1-based
+            break;
         }
     }
 
-    CloseHandle(hFile);
-    return count;
+    free(entries);
+    return rank;
 }
 
 void leaderboard_clear(AppState* /*app*/, GameMode mode) {

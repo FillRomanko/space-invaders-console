@@ -590,8 +590,12 @@ void renderer_draw_leaderboard(AppState* app) {
     int normal_count = leaderboard_get(app, MODE_NORMAL, normal_entries, MAX_LEADERBOARD);
     int defense_count = leaderboard_get(app, MODE_DEFENSE, defense_entries, MAX_LEADERBOARD);
 
+    // Получаем ранг текущего игрока в каждом режиме
+    int normal_rank = leaderboard_get_rank(app, MODE_NORMAL, app->playerName);
+    int defense_rank = leaderboard_get_rank(app, MODE_DEFENSE, app->playerName);
+
     // Рисуем две независимые колонки
-    int maxRows = (app->playHeight - 8 > MAX_LEADERBOARD) ? MAX_LEADERBOARD : app->playHeight - 8;
+    int maxRows = (app->playHeight - 10 > MAX_LEADERBOARD) ? MAX_LEADERBOARD : app->playHeight - 10;
 
     // Левая колонка - NORMAL
     for (int i = 0; i < normal_count && i < maxRows; ++i) {
@@ -600,7 +604,9 @@ void renderer_draw_leaderboard(AppState* app) {
         _itoa_s(normal_entries[i].score, scoreBuf, 10);
         char line[128];
         _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-20s  %s", i + 1, normal_entries[i].name, scoreBuf);
-        renderer_draw_str(app, leftColX, y, line, COL_UI_TEXT);
+        // Подсвечиваем жёлтым, если имя совпадает с текущим игроком
+        WORD color = (strcmp(normal_entries[i].name, app->playerName) == 0) ? COL_UI_YELLOW : COL_UI_TEXT;
+        renderer_draw_str(app, leftColX, y, line, color);
     }
 
     // Правая колонка - DEFENSE
@@ -610,12 +616,34 @@ void renderer_draw_leaderboard(AppState* app) {
         _itoa_s(defense_entries[i].score, scoreBuf, 10);
         char line[128];
         _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-20s  %s", i + 1, defense_entries[i].name, scoreBuf);
-        renderer_draw_str(app, rightColX, y, line, COL_UI_TEXT);
+        // Подсвечиваем жёлтым, если имя совпадает с текущим игроком
+        WORD color = (strcmp(defense_entries[i].name, app->playerName) == 0) ? COL_UI_YELLOW : COL_UI_TEXT;
+        renderer_draw_str(app, rightColX, y, line, color);
     }
 
     if (normal_count == 0 && defense_count == 0) {
         renderer_draw_str(app, app->playWidth / 2 - 5, app->playHeight / 2, "NO SCORES YET", COL_UI_TEXT);
     }
+
+    // Показываем ранг текущего игрока внизу
+    int rankY = app->playHeight - 5;
+    char rankBuf[64];
+
+    // NORMAL rank
+    if (normal_rank > 0) {
+        _snprintf_s(rankBuf, sizeof(rankBuf), _TRUNCATE, "YOUR RANK (NORMAL): %d", normal_rank);
+    } else {
+        _snprintf_s(rankBuf, sizeof(rankBuf), _TRUNCATE, "YOUR RANK (NORMAL): ---");
+    }
+    renderer_draw_str(app, leftColX, rankY, rankBuf, COL_UI_YELLOW);
+
+    // DEFENSE rank
+    if (defense_rank > 0) {
+        _snprintf_s(rankBuf, sizeof(rankBuf), _TRUNCATE, "YOUR RANK (DEFENSE): %d", defense_rank);
+    } else {
+        _snprintf_s(rankBuf, sizeof(rankBuf), _TRUNCATE, "YOUR RANK (DEFENSE): ---");
+    }
+    renderer_draw_str(app, rightColX, rankY, rankBuf, COL_UI_YELLOW);
 
     const char* hint = "PRESS ESC TO RETURN";
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(hint)) / 2, app->playHeight - 3, hint, COL_UI_TEXT);
