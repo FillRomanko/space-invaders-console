@@ -174,7 +174,7 @@ int main() {
                     renderer_draw_game_over(&app);
                     break;
                 case MENU_HIGHSCORES:
-                    renderer_draw_leaderboard(&app, app.game.mode);
+                    renderer_draw_leaderboard(&app);
                     break;
                 case MENU_SAVES:
                     renderer_draw_saves(&app);

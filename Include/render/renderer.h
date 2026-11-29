@@ -67,8 +67,8 @@ void renderer_draw_pause(AppState* app);
 // Отрисовка экрана Game Over - через font sprite
 void renderer_draw_game_over(AppState* app);
 
-// Отрисовка таблицы рекордов - через font sprite
-void renderer_draw_leaderboard(AppState* app, GameMode mode);
+// Отрисовка таблицы рекордов - через font sprite (оба режима одновременно)
+void renderer_draw_leaderboard(AppState* app);
 
 // Отрисовка списка сохранений - через font sprite
 void renderer_draw_saves(AppState* app);

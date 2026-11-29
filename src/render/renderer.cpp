@@ -565,33 +565,55 @@ void renderer_draw_game_over(AppState* app) {
     }
 }
 
-void renderer_draw_leaderboard(AppState* app, GameMode mode) {
+void renderer_draw_leaderboard(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
     renderer_draw_frame(app);
 
-    const char* modeName = (mode == MODE_NORMAL) ? "NORMAL MODE" : "DEFENSE MODE";
-    renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(modeName)) / 2, 2, modeName, COL_MENU_SEL);
+    const char* title = "HIGH SCORES";
+    renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(title)) / 2, 2, title, COL_MENU_SEL);
 
-    const char* header = "RANK  NAME                    SCORE";
-    renderer_draw_str(app, 4, 4, header, COL_UI_TEXT);
+    // Заголовки двух колонок
+    int halfWidth = app->playWidth / 2;
+    int leftColX = 4;
+    int rightColX = halfWidth + 2;
 
-    LeaderboardEntry entries[MAX_LEADERBOARD];
-    int count = leaderboard_get(app, mode, entries, MAX_LEADERBOARD);
+    renderer_draw_str(app, leftColX, 4, "NORMAL MODE", COL_MENU_SEL);
+    renderer_draw_str(app, rightColX, 4, "DEFENSE MODE", COL_MENU_SEL);
 
-    for (int i = 0; i < count; ++i) {
-        int y = 6 + i;
-        char rankBuf[16];
-        _itoa_s(i + 1, rankBuf, 10);
+    const char* header = "RANK  NAME              SCORE";
+    renderer_draw_str(app, leftColX, 5, header, COL_UI_TEXT);
+    renderer_draw_str(app, rightColX, 5, header, COL_UI_TEXT);
+
+    // Читаем обе таблицы рекордов (уже отсортированы по убыванию score в файле)
+    LeaderboardEntry normal_entries[MAX_LEADERBOARD];
+    LeaderboardEntry defense_entries[MAX_LEADERBOARD];
+    int normal_count = leaderboard_get(app, MODE_NORMAL, normal_entries, MAX_LEADERBOARD);
+    int defense_count = leaderboard_get(app, MODE_DEFENSE, defense_entries, MAX_LEADERBOARD);
+
+    // Рисуем две независимые колонки
+    int maxRows = (app->playHeight - 8 > MAX_LEADERBOARD) ? MAX_LEADERBOARD : app->playHeight - 8;
+
+    // Левая колонка - NORMAL
+    for (int i = 0; i < normal_count && i < maxRows; ++i) {
+        int y = 7 + i;
         char scoreBuf[32];
-        _itoa_s(entries[i].score, scoreBuf, 10);
-
-        // Формируем строку: "  1.  PlayerName              12345"
+        _itoa_s(normal_entries[i].score, scoreBuf, 10);
         char line[128];
-        _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-24s  %s", i + 1, entries[i].name, scoreBuf);
-        renderer_draw_str(app, 4, y, line, (i == app->menuSelection) ? COL_MENU_SEL : COL_UI_TEXT);
+        _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-20s  %s", i + 1, normal_entries[i].name, scoreBuf);
+        renderer_draw_str(app, leftColX, y, line, COL_UI_TEXT);
     }
 
-    if (count == 0) {
+    // Правая колонка - DEFENSE
+    for (int i = 0; i < defense_count && i < maxRows; ++i) {
+        int y = 7 + i;
+        char scoreBuf[32];
+        _itoa_s(defense_entries[i].score, scoreBuf, 10);
+        char line[128];
+        _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-20s  %s", i + 1, defense_entries[i].name, scoreBuf);
+        renderer_draw_str(app, rightColX, y, line, COL_UI_TEXT);
+    }
+
+    if (normal_count == 0 && defense_count == 0) {
         renderer_draw_str(app, app->playWidth / 2 - 5, app->playHeight / 2, "NO SCORES YET", COL_UI_TEXT);
     }
 
