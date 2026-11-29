@@ -58,6 +58,8 @@ void input_poll(AppState* app, InputState* out) {
                 WORD vk = rec.Event.KeyEvent.wVirtualKeyCode;
                 if (vk >= KEY_COUNT) break;
 
+                bool was_held = g_key_held[vk];
+
                 if (rec.Event.KeyEvent.bKeyDown) {
                     // Клавиша нажата (или автоповтор при удержании).
                     // key_pressed = 1 на каждом такте автоповтора — это даёт
@@ -69,12 +71,14 @@ void input_poll(AppState* app, InputState* out) {
                     g_key_held[vk] = 0;
                 }
 
-                // Обработка текстового ввода (UnicodeChar)
-                WCHAR ch = rec.Event.KeyEvent.uChar.UnicodeChar;
-                if (ch != 0 && ch != '\r' && ch != '\n' && ch != '\b' && ch != '\t' && ch != 27) {
-                    // Печатаемые символы (ASCII диапазон)
-                    if (ch >= 32 && ch <= 126 && out->input_char_count < 16) {
-                        out->input_chars[out->input_char_count++] = static_cast<char>(ch);
+                // Обработка текстового ввода (UnicodeChar) — ТОЛЬКО при ПЕРВОМ нажатии, не на автоповторе
+                if (rec.Event.KeyEvent.bKeyDown && !was_held) {
+                    WCHAR ch = rec.Event.KeyEvent.uChar.UnicodeChar;
+                    if (ch != 0 && ch != '\r' && ch != '\n' && ch != '\b' && ch != '\t' && ch != 27) {
+                        // Печатаемые символы (ASCII диапазон)
+                        if (ch >= 32 && ch <= 126 && out->input_char_count < 16) {
+                            out->input_chars[out->input_char_count++] = static_cast<char>(ch);
+                        }
                     }
                 }
                 break;
