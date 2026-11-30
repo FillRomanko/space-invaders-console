@@ -156,10 +156,18 @@ void menu_handle_game_over(AppState* app, const InputState* input) {
     }
 }
 
+// Возврат в главное меню БЕЗ перезапуска музыки (для подменю)
+static void menu_return_to_main(AppState* app) {
+    app->menuState = MENU_MAIN;
+    app->menuSelection = 0;
+    app->menuItemCount = MAIN_COUNT;
+    renderer_set_font_mode(app, true); // крупный шрифт
+}
+
 void menu_handle_highscores(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_ESCAPE) || input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) {
         audio_play_sound(app, SND_MENU_SELECT);
-        game_exit_to_menu(app);
+        menu_return_to_main(app);
     }
 }
 
@@ -204,7 +212,7 @@ void menu_handle_saves(AppState* app, const InputState* input) {
 
     if (input_is_pressed(input, KEY_ESCAPE)) {
         audio_play_sound(app, SND_MENU_SELECT);
-        game_exit_to_menu(app);
+        menu_return_to_main(app);
     }
 }
 
@@ -212,7 +220,7 @@ void menu_handle_change_name(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_ESCAPE)) {
         audio_play_sound(app, SND_MENU_SELECT);
         g_nameInputLen = 0;
-        game_exit_to_menu(app);
+        menu_return_to_main(app);
         return;
     }
 
@@ -223,7 +231,7 @@ void menu_handle_change_name(AppState* app, const InputState* input) {
         // Сбрасываем имя файла автосохранения при смене имени
         app->autosaveFilename[0] = '\0';
         g_nameInputLen = 0;
-        game_exit_to_menu(app);
+        menu_return_to_main(app);
         return;
     }
 
