@@ -10,6 +10,9 @@ bool saves_init(AppState* app);
 // Автосохранение (вызывается каждую секунду) - создает новый файл, удаляет старый
 void saves_autosave(AppState* app);
 
+// Удаляет файл автосохранения (при смерти игрока / game over)
+void saves_delete_autosave(AppState* app);
+
 // Сохранение новой игры (с таймстампом в имени файла, не трогает автосохранение)
 bool saves_save_new(AppState* app);
 

@@ -178,6 +178,14 @@ void saves_autosave(AppState* app) {
     strncpy_s(app->autosaveFilename, new_filename, MAX_PATH_LEN);
 }
 
+// Удаляет файл автосохранения (при смерти игрока / game over)
+void saves_delete_autosave(AppState* app) {
+    if (app->autosaveFilename[0] != '\0') {
+        DeleteFileA(app->autosaveFilename);
+        app->autosaveFilename[0] = '\0';
+    }
+}
+
 // Ручное сохранение (создает отдельный файл с текущим временем, не трогает автосохранение)
 bool saves_save_new(AppState* app) {
     uint64_t timestamp = saves_get_timestamp();

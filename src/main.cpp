@@ -147,6 +147,8 @@ int main() {
                 app.menuItemCount = GO_COUNT;
                 app.game.in_menu = 1;
                 audio_stop_music(&app);
+                // Удаляем автосохранение при проигрыше
+                saves_delete_autosave(&app);
                 // Game Over экран -> крупный шрифт
                 renderer_set_font_mode(&app, true);
             }
