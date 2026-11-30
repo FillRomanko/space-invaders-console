@@ -656,7 +656,7 @@ void game_toggle_pause(AppState* app) {
         renderer_set_font_mode(app, false);
         gs->paused = 0;
         gs->in_menu = 0;
-        audio_play_music(app, MUS_GAME_1);
+        // Музыка продолжает играть, не перезапускаем
     } else {
         // Pause -> мелкий шрифт (пауза использует игровой шрифт)
         renderer_set_font_mode(app, false);
@@ -665,7 +665,7 @@ void game_toggle_pause(AppState* app) {
         app->menuState = MENU_PAUSE;
         app->menuSelection = 0;
         app->menuItemCount = PAUSE_COUNT;
-        audio_stop_music(app);
+        // Музыка продолжает играть, не останавливаем
         // Автосохранение при паузе
         saves_autosave(app);
     }
