@@ -193,6 +193,8 @@ void menu_handle_saves(AppState* app, const InputState* input) {
         audio_play_sound(app, SND_MENU_SELECT);
         // Загружаем сохранение по индексу
         if (saves_load_by_index(app, app->menuSelection)) {
+            // Инициализируем игру из сохранения (запускает игровую музыку)
+            game_init_from_save(app, nullptr);
             // Игра запустится из превью в game_tick
             app->game.show_save_preview = 1;
             // Переход в игру -> мелкий шрифт
