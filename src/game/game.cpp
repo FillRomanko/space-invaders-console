@@ -88,6 +88,7 @@ void game_init_new(AppState* app, GameMode mode) {
     gs->show_save_preview = 0;
 
     app->autosaveTimer = 60; // 1 секунда
+    app->autosaveFilename[0] = '\0'; // Сбрасываем имя файла автосохранения при новой игре
 
     // Инициализируем RNG
     g_rng_state = static_cast<uint32_t>(time(nullptr)) ^ static_cast<uint32_t>(GetTickCount64());
