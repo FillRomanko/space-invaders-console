@@ -75,9 +75,9 @@ bool console::InitializeConsole(int cols, int rows) {
     HANDLE hNewBuffer = CreateConsoleScreenBuffer(
         GENERIC_READ | GENERIC_WRITE,
         FILE_SHARE_READ | FILE_SHARE_WRITE,
-        NULL,
+        nullptr,
         CONSOLE_TEXTMODE_BUFFER,
-        NULL
+        nullptr
     );
 
     if (hNewBuffer == INVALID_HANDLE_VALUE) {
@@ -93,17 +93,17 @@ bool console::InitializeConsole(int cols, int rows) {
     font.FontWeight = FW_NORMAL;
 
     bool fontSet = false;
-    const struct { short w, h; const wchar_t* name; } fonts[] = {
+    constexpr struct { short w, h; const wchar_t* name; } fonts[] = {
         {4, 8, L"Terminal"},      // Raster font, smallest
         {5, 8, L"Consolas"},      // Small Consolas
         {6, 10, L"Consolas"},     // Medium Consolas
         {6, 12, L"Consolas"},     // Original
     };
 
-    for (size_t i = 0; i < sizeof(fonts)/sizeof(fonts[0]); ++i) {
-        font.dwFontSize.X = fonts[i].w;
-        font.dwFontSize.Y = fonts[i].h;
-        wcscpy_s(font.FaceName, fonts[i].name);
+    for (auto i : fonts) {
+        font.dwFontSize.X = i.w;
+        font.dwFontSize.Y = i.h;
+        wcscpy_s(font.FaceName, i.name);
         if (SetCurrentConsoleFontEx(hNewBuffer, FALSE, &font)) {
             fontSet = true;
             break;
@@ -186,7 +186,7 @@ bool console::InitializeConsole(int cols, int rows) {
         SetFocus(hwnd);
         SetActiveWindow(hwnd);
         // Also try AttachThreadInput trick for focus
-        DWORD foreThread = GetWindowThreadProcessId(GetForegroundWindow(), NULL);
+        DWORD foreThread = GetWindowThreadProcessId(GetForegroundWindow(), nullptr);
         DWORD currThread = GetCurrentThreadId();
         if (foreThread != currThread) {
             AttachThreadInput(currThread, foreThread, TRUE);
