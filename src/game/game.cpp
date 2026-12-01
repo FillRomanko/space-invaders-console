@@ -12,22 +12,21 @@
 #include <cmath>
 
 // Константы игры
-static const int PLAYER_SPEED = 4;           // клеток за кадр
-static const int BULLET_SPEED = 8;           // клеток за кадр (быстрее игрока в 4 раза)
-static const int ENEMY_BASE_SPEED_NUM = 1;   // базовая скорость врага (числитель)
-static const int ENEMY_BASE_SPEED_DEN = 4;   // знаменатель (1/4 клетки за кадр)
-static const int ENEMY_SPAWN_BASE_INTERVAL = 90;  // базовый интервал спавна (1.5 сек при 60 FPS)
-static const int ENEMY_SPAWN_MIN_INTERVAL = 0;   // минимум = базовый (не ускоряем спавн выше базового)
-static const int ENEMY_SPAWN_MAX_INTERVAL = 120;  // максимум = 2 сек (не замедляем спавн сильнее)
-static const int POWERUP_SPAWN_CHANCE = 15;       // % шанс выпадения усиления
+static constexpr int PLAYER_SPEED = 4;           // клеток за кадр
+static constexpr int BULLET_SPEED = 8;           // клеток за кадр (быстрее игрока в 4 раза)
+static constexpr int ENEMY_BASE_SPEED_NUM = 1;   // базовая скорость врага (числитель)
+static constexpr int ENEMY_BASE_SPEED_DEN = 4;   // знаменатель (1/4 клетки за кадр)
+static constexpr int ENEMY_SPAWN_BASE_INTERVAL = 90;  // базовый интервал спавна (1.5 сек при 60 FPS)
+static constexpr int ENEMY_SPAWN_MIN_INTERVAL = 0;   // минимум = базовый (не ускоряем спавн выше базового)
+static constexpr int ENEMY_SPAWN_MAX_INTERVAL = 120;  // максимум = 2 сек (не замедляем спавн сильнее)
+static constexpr int POWERUP_SPAWN_CHANCE = 15;       // % шанс выпадения усиления
 
 // Скорость усилений: фиксированная 90 клеток/сек = 1.5 клеток/кадр при 60 FPS
-static const int POWERUP_SPEED_NUM = 3;    // числитель
-static const int POWERUP_SPEED_DEN = 2;    // знаменатель (3/2 = 1.5 клетки/кадр)
+static constexpr int POWERUP_SPEED_NUM = 3;    // числитель
+static constexpr int POWERUP_SPEED_DEN = 2;    // знаменатель (3/2 = 1.5 клетки/кадр)
 
-static const int SHIELD_DURATION = 10 * 60;       // 10 секунд
-static const int TRIPLE_DURATION = 8 * 60;        // 8 секунд
-static const int TRIPLE_EXTEND = 10 * 60;          // продление при повторном подборе
+static constexpr int TRIPLE_DURATION = 8 * 60;        // 8 секунд
+static constexpr int TRIPLE_EXTEND = 10 * 60;          // продление при повторном подборе
 
 // Генератор случайных чисел
 static uint32_t g_rng_state = 0;
@@ -38,7 +37,7 @@ static uint32_t rng_next() {
 }
 
 static int rng_range(int min, int max) {
-    return min + (rng_next() % (max - min + 1));
+    return static_cast<int>(min + (rng_next() % (max - min + 1)));
 }
 
 void game_init_new(AppState* app, GameMode mode) {
@@ -91,7 +90,7 @@ void game_init_new(AppState* app, GameMode mode) {
     app->autosaveTimer = 60; // 1 секунда
 
     // Инициализируем RNG
-    g_rng_state = static_cast<uint32_t>(time(NULL)) ^ static_cast<uint32_t>(GetTickCount64());
+    g_rng_state = static_cast<uint32_t>(time(nullptr)) ^ static_cast<uint32_t>(GetTickCount64());
 
     audio_play_music(app, MUS_GAME_1);
 }
@@ -174,8 +173,8 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
 
     // Стрельба - зажатый пробел/ЛКМ с кулдауном (как движение — на key_held)
     // FIRE_RATE = кадры между выстрелами (60 FPS / 20 = 3 выстрелов в сек = 20 выстрелов/сек)
-    constexpr uint8_t FIRE_RATE = 3;
     if ((input_is_held(input, KEY_SPACE) || input->mouse_left) && gs->player.shoot_cooldown == 0) {
+        constexpr uint8_t FIRE_RATE = 3;
         game_player_shoot(app);
         gs->player.shoot_cooldown = FIRE_RATE;
     }
@@ -228,7 +227,7 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
 
     // Движение врагов вниз
     // Скорость растет вогнуто: speed = base * (1 + log(1 + time/1000))
-    float speedMult = 1.0f + logf(1.0f + gs->game_time_ticks / 1000.0f) * 4.3f;
+    float speedMult = 1.0f + logf(1.0f + static_cast<float>(gs->game_time_ticks) / 1000.0f) * 4.3f;
     int enemySpeedNum = static_cast<int>(ENEMY_BASE_SPEED_NUM * speedMult * 100);
     int enemySpeedDen = ENEMY_BASE_SPEED_DEN * 100;
 
