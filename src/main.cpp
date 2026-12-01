@@ -15,7 +15,7 @@
 // Главная точка входа
 // ============================================================
 int main() {
-    AppState app;
+    AppState app{};
     std::memset(&app, 0, sizeof(AppState));
 
     // Имя игрока по умолчанию
@@ -23,8 +23,8 @@ int main() {
 
     // 1. Инициализация консоли (полноэкранный режим, подбор шрифта, рамка)
     // Используем размеры игрового поля ~300x150 внутри рамки
-    const int PLAY_WIDTH = 300;
-    const int PLAY_HEIGHT = 150;
+    constexpr int PLAY_WIDTH = 300;
+    constexpr int PLAY_HEIGHT = 150;
 
     if (!console::InitializeConsole(PLAY_WIDTH + 2, PLAY_HEIGHT + 2)) {
         return 1;
@@ -96,15 +96,14 @@ int main() {
     audio_play_music(&app, MUS_MENU_1);
 
     // 4. Основной игровой цикл
-    InputState input;
+    InputState input{};
     LARGE_INTEGER freq, lastTime, currentTime;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&lastTime);
 
-    const double targetFrameTime = 1.0 / 60.0; // 60 FPS
-    bool shouldExit = false;
+    constexpr double targetFrameTime = 1.0 / 60.0; // 60 FPS
 
-    while (!shouldExit) {
+    while (true) {
         QueryPerformanceCounter(&currentTime);
         double dt = static_cast<double>(currentTime.QuadPart - lastTime.QuadPart) / static_cast<double>(freq.QuadPart);
 
@@ -121,7 +120,6 @@ int main() {
 
         // Проверка на выход
         if (app.shouldExit) {
-            shouldExit = true;
             break;
         }
 
@@ -183,11 +181,6 @@ int main() {
                     break;
                 case MENU_CHANGE_NAME:
                     renderer_draw_change_name(&app);
-                    break;
-                case MENU_PLAY_NORMAL:
-                case MENU_PLAY_DEFENSE:
-                case MENU_EXIT:
-                    // Эти состояния не должны достигаться в рендеринге (переход в игру/выход)
                     break;
                 default:
                     break;
