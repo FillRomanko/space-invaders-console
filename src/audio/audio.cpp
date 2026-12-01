@@ -1,8 +1,7 @@
 #include "audio/audio.h"
 #include <windows.h>
 #include <mmsystem.h>
-#include <cstdlib>
-#include <ctime>
+#include <random>
 
 // Пути к звуковым файлам (ожидаются в папке assets/audio/)
 static const char* soundFiles[SND_COUNT] = {
@@ -30,10 +29,13 @@ static uint8_t g_volume = 100;
 static MusicId g_currentMusic = MUS_NONE;
 static char g_musicPath[MAX_PATH_LEN];
 
-bool audio_init(AppState* /*app*/) {
-    // Инициализируем генератор случайных чисел для выбора музыки
-    srand(static_cast<unsigned>(time(nullptr)));
+// Глобальный генератор случайных чисел (thread_local для потокобезопасности)
+static thread_local std::mt19937 g_rng([]() {
+    std::random_device rd;
+    return std::mt19937(rd());
+}());
 
+bool audio_init(AppState* /*app*/) {
     // Проверяем наличие папки audio
     // (в реальности файлы должны быть скопированы пост-билд скриптом)
     return true;
@@ -45,7 +47,7 @@ void audio_play_sound(AppState* /*app*/, SoundId id) {
     const char* file = soundFiles[id];
     if (!file) return;
 
-    // PlaySound с SND_ASYNC | SND_NODEFAULT
+    // PlaySound с SND_ASYNC | SND_NODE_FAULT
     PlaySoundA(file, nullptr, SND_ASYNC | SND_NODEFAULT | SND_FILENAME);
 }
 
@@ -66,10 +68,12 @@ void audio_play_music(AppState* /*app*/, MusicId id) {
     MusicId track;
     if (id == MUS_MENU_1) {
         // Меню: 1-3
-        track = static_cast<MusicId>(MUS_MENU_1 + (rand() % 3));
+        std::uniform_int_distribution<int> dist(0, 2);
+        track = static_cast<MusicId>(MUS_MENU_1 + dist(g_rng));
     } else if (id == MUS_GAME_1) {
         // Игра: 4-6
-        track = static_cast<MusicId>(MUS_GAME_1 + (rand() % 3));
+        std::uniform_int_distribution<int> dist(0, 2);
+        track = static_cast<MusicId>(MUS_GAME_1 + dist(g_rng));
     } else {
         track = id;
     }
