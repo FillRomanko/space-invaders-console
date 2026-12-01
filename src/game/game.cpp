@@ -89,7 +89,6 @@ void game_init_new(AppState* app, GameMode mode) {
     gs->show_save_preview = 0;
 
     app->autosaveTimer = 60; // 1 секунда
-    app->menuState = (mode == MODE_NORMAL) ? MENU_PLAY_NORMAL : MENU_PLAY_DEFENSE;
 
     // Инициализируем RNG
     g_rng_state = static_cast<uint32_t>(time(NULL)) ^ static_cast<uint32_t>(GetTickCount64());

@@ -663,7 +663,7 @@ void renderer_draw_saves(AppState* app) {
         const char* msg = "NO SAVES FOUND";
         renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(msg)) / 2, app->playHeight / 2, msg, COL_UI_TEXT);
     } else {
-        const char* header = "SEL  DATE       TIME     MODE     SCORE";
+        const char* header = "SEL  PLAYER        DATE       TIME     MODE     SCORE";
         renderer_draw_str(app, 4, 4, header, COL_UI_TEXT);
 
         for (int i = 0; i < count; ++i) {
@@ -676,8 +676,8 @@ void renderer_draw_saves(AppState* app) {
 
             char buffer[128];
             const char* modeStr = (saves[i].mode == MODE_NORMAL) ? "NORMAL" : "DEFENSE";
-            _snprintf_s(buffer, sizeof(buffer), _TRUNCATE, "%2d  %02d.%02d.%04d %02d:%02d  %-6s  %u",
-                i, st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute, modeStr, saves[i].player.score);
+            _snprintf_s(buffer, sizeof(buffer), _TRUNCATE, "%2d  %-12s  %02d.%02d.%04d %02d:%02d  %-6s  %u",
+                i, saves[i].player_name, st.wDay, st.wMonth, st.wYear, st.wHour, st.wMinute, modeStr, saves[i].player.score);
 
             WORD color = (i == app->menuSelection) ? COL_MENU_SEL : COL_UI_TEXT;
             int y = 6 + i;
