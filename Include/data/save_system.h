@@ -23,10 +23,10 @@ bool saves_save_slot(AppState* app, int slot);
 bool saves_load_file(AppState* app, const char* filename);
 
 // Загрузка из слота (устарело - слоты больше не используются)
-bool saves_load_slot(AppState* app, int slot);
+bool saves_load_slot(const AppState* app, int slot);
 
 // Получение списка сохранений для текущего игрока (отсортировано по времени, новые сверху)
-int saves_get_list(AppState* app, SaveSlot* out_saves, int max_saves);
+int saves_get_list(const AppState* app, SaveSlot* out_saves, int max_saves);
 
 // Удаление сохранения по индексу в отсортированном списке
 bool saves_delete_by_index(AppState* app, int index);

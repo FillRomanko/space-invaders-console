@@ -8,9 +8,12 @@
 // Ключ шифрования (простой XOR ключ на основе имени игрока + соль)
 const char SAVE_KEY[] = "SPACE_INVADERS_SAVE_KEY_2024";
 const char LEADERBOARD_KEY[] = "SPACE_INVADERS_LB_KEY_2024";
+static constexpr size_t TIMESTAMP_BUF_SIZE = 32;
+static constexpr size_t NAME_BUF_SIZE      = 32;
+static constexpr size_t FILENAME_BUF_SIZE  = 260;
 
 void saves_encrypt(void* data, size_t size, const char* key, size_t key_len) {
-    uint8_t* bytes = static_cast<uint8_t*>(data);
+    auto bytes = static_cast<uint8_t*>(data);
     for (size_t i = 0; i < size; ++i) {
         bytes[i] ^= key[i % key_len] ^ static_cast<uint8_t>(i * 7 + 13);
     }
@@ -22,7 +25,7 @@ void saves_decrypt(void* data, size_t size, const char* key, size_t key_len) {
 }
 
 uint32_t saves_checksum(const void* data, size_t size) {
-    const uint8_t* bytes = static_cast<const uint8_t*>(data);
+    const auto* bytes = static_cast<const uint8_t*>(data);
     uint32_t sum = 0x12345678;
     for (size_t i = 0; i < size; ++i) {
         sum = (sum * 31) ^ bytes[i];
@@ -36,8 +39,8 @@ uint64_t saves_get_timestamp() {
     return (static_cast<uint64_t>(ft.dwHighDateTime) << 32) | static_cast<uint64_t>(ft.dwLowDateTime);
 }
 
-// Вспомогательная: форматирует timestamp в строку YYYYMMDDHHMMSS
-static void format_timestamp_for_filename(uint64_t timestamp, char* out_buf, size_t buf_size) {
+// Вспомогательная: форматирует timestamp в строку YYYY MM DD HHMMSS
+static void format_timestamp_for_filename(uint64_t timestamp, char* out_buf) {
     FILETIME ft;
     ft.dwLowDateTime = static_cast<DWORD>(timestamp & 0xFFFFFFFF);
     ft.dwHighDateTime = static_cast<DWORD>(timestamp >> 32);
@@ -45,16 +48,16 @@ static void format_timestamp_for_filename(uint64_t timestamp, char* out_buf, siz
     SYSTEMTIME st;
     FileTimeToSystemTime(&ft, &st);
 
-    snprintf(out_buf, buf_size, "%04d%02d%02d%02d%02d%02d",
+    snprintf(out_buf, TIMESTAMP_BUF_SIZE, "%04d%02d%02d%02d%02d%02d",
              st.wYear, st.wMonth, st.wDay, st.wHour, st.wMinute, st.wSecond);
 }
 
 // Вспомогательная: санитизирует имя игрока для использования в имени файла
-static void sanitize_filename(const char* input, char* output, size_t max_len) {
+static void sanitize_filename(const char* input, char* output) {
     size_t j = 0;
-    for (size_t i = 0; input[i] && j < max_len - 1; ++i) {
+    for (size_t i = 0; input[i] && j < NAME_BUF_SIZE - 1; ++i) {
         char c = input[i];
-        // Разрешаем только alnum, underscore, hyphen
+        // Разрешаем только al num, underscore, hyphen
         if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-') {
             output[j++] = c;
         } else {
@@ -65,14 +68,14 @@ static void sanitize_filename(const char* input, char* output, size_t max_len) {
 }
 
 // Вспомогательная: формирует имя файла автосохранения
-static void make_autosave_filename(AppState* app, uint64_t timestamp, char* out_buf, size_t buf_size) {
+static void make_autosave_filename(const AppState* app, uint64_t timestamp, char* out_buf) {
     char timestamp_str[32];
-    format_timestamp_for_filename(timestamp, timestamp_str, sizeof(timestamp_str));
+    format_timestamp_for_filename(timestamp, timestamp_str);
 
     char safe_name[MAX_NAME_LEN];
-    sanitize_filename(app->playerName, safe_name, sizeof(safe_name));
+    sanitize_filename(app->playerName, safe_name);
 
-    snprintf(out_buf, buf_size, "save_%s_%s.dat", timestamp_str, safe_name);
+    snprintf(out_buf, FILENAME_BUF_SIZE, "save_%s_%s.dat", timestamp_str, safe_name);
 }
 
 // Вспомогательная: подготавливает структуру SaveSlot из текущего состояния игры
@@ -137,12 +140,12 @@ static void prepare_save_slot(AppState* app, SaveSlot* save, uint64_t timestamp)
 // Вспомогательная: записывает SaveSlot в файл
 static bool write_save_file(const char* filename, const SaveSlot* save) {
     HANDLE hFile = CreateFileA(filename,
-        GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 
     if (hFile == INVALID_HANDLE_VALUE) return false;
 
     DWORD written;
-    BOOL result = WriteFile(hFile, save, sizeof(SaveSlot), &written, NULL);
+    BOOL result = WriteFile(hFile, save, sizeof(SaveSlot), &written, nullptr);
     CloseHandle(hFile);
 
     return result && written == sizeof(SaveSlot);
@@ -158,10 +161,10 @@ bool saves_init(AppState* /*app*/) {
 void saves_autosave(AppState* app) {
     uint64_t timestamp = saves_get_timestamp();
     char new_filename[MAX_PATH_LEN];
-    make_autosave_filename(app, timestamp, new_filename, sizeof(new_filename));
+    make_autosave_filename(app, timestamp, new_filename);
 
     // Подготавливаем данные сохранения
-    SaveSlot save;
+    SaveSlot save{};
     prepare_save_slot(app, &save, timestamp);
 
     // Записываем новый файл
@@ -190,9 +193,9 @@ void saves_delete_autosave(AppState* app) {
 bool saves_save_new(AppState* app) {
     uint64_t timestamp = saves_get_timestamp();
     char filename[MAX_PATH_LEN];
-    make_autosave_filename(app, timestamp, filename, sizeof(filename));
+    make_autosave_filename(app, timestamp, filename);
 
-    SaveSlot save;
+    SaveSlot save{};
     prepare_save_slot(app, &save, timestamp);
 
     return write_save_file(filename, &save);
@@ -206,13 +209,13 @@ bool saves_save_slot(AppState* app, int /*slot*/) {
 // Загрузка сохранения по полному имени файла
 bool saves_load_file(AppState* app, const char* filename) {
     HANDLE hFile = CreateFileA(filename,
-        GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
     if (hFile == INVALID_HANDLE_VALUE) return false;
 
-    SaveSlot save;
+    SaveSlot save{};
     DWORD read;
-    BOOL result = ReadFile(hFile, &save, sizeof(SaveSlot), &read, NULL);
+    BOOL result = ReadFile(hFile, &save, sizeof(SaveSlot), &read, nullptr);
     CloseHandle(hFile);
 
     if (!result || read != sizeof(SaveSlot)) return false;
@@ -288,7 +291,7 @@ bool saves_load_file(AppState* app, const char* filename) {
 }
 
 // Загрузка из слота (устарело - слоты больше не используются)
-bool saves_load_slot(AppState* app, int slot) {
+bool saves_load_slot(const AppState* app, int slot) {
     // Переход на новую систему - слоты больше не используются
     (void)app;
     (void)slot;
@@ -303,8 +306,8 @@ struct SaveFileInfo {
 
 // Сравнение для qsort (новые сверху)
 static int compare_save_files(const void* a, const void* b) {
-    const SaveFileInfo* fa = static_cast<const SaveFileInfo*>(a);
-    const SaveFileInfo* fb = static_cast<const SaveFileInfo*>(b);
+    const auto* fa = static_cast<const SaveFileInfo*>(a);
+    const auto* fb = static_cast<const SaveFileInfo*>(b);
     if (fb->timestamp > fa->timestamp) return 1;
     if (fa->timestamp > fb->timestamp) return -1;
     return 0;
@@ -313,13 +316,13 @@ static int compare_save_files(const void* a, const void* b) {
 // Вспомогательная: читает и валидирует файл сохранения, возвращает true если успешно
 static bool read_and_validate_save(const char* filename, const char* player_name, SaveSlot* out_save) {
     HANDLE hFile = CreateFileA(filename,
-        GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
     if (hFile == INVALID_HANDLE_VALUE) return false;
 
-    SaveSlot save;
+    SaveSlot save{};
     DWORD read;
-    BOOL result = ReadFile(hFile, &save, sizeof(SaveSlot), &read, NULL);
+    BOOL result = ReadFile(hFile, &save, sizeof(SaveSlot), &read, nullptr);
     CloseHandle(hFile);
 
     if (!result || read != sizeof(SaveSlot)) return false;
@@ -336,12 +339,13 @@ static bool read_and_validate_save(const char* filename, const char* player_name
     // Проверяем имя игрока
     if (strcmp(save.player_name, player_name) != 0) return false;
 
+    // я хз как убрать предупреждение
     if (out_save) *out_save = save;
     return true;
 }
 
 // Получение списка сохранений для текущего игрока
-int saves_get_list(AppState* app, SaveSlot* out_saves, int max_saves) {
+int saves_get_list(const AppState* app, SaveSlot* out_saves, int max_saves) {
     // Ищем все файлы save_*.dat
     WIN32_FIND_DATAA findData;
     HANDLE hFind = FindFirstFileA("save_*.dat", &findData);
@@ -359,15 +363,13 @@ int saves_get_list(AppState* app, SaveSlot* out_saves, int max_saves) {
         if (strncmp(findData.cFileName, "save_", 5) != 0) continue;
 
         // Читаем и валидируем
-        SaveSlot save;
+        SaveSlot save{};
         if (!read_and_validate_save(findData.cFileName, app->playerName, &save)) continue;
 
         // Добавляем в список
-        if (file_count < 1024) {
-            strncpy_s(files[file_count].filename, findData.cFileName, MAX_PATH_LEN);
-            files[file_count].timestamp = save.timestamp;
-            file_count++;
-        }
+        strncpy_s(files[file_count].filename, findData.cFileName, MAX_PATH_LEN);
+        files[file_count].timestamp = save.timestamp;
+        file_count++;
     } while (FindNextFileA(hFind, &findData) && file_count < 1024);
 
     FindClose(hFind);
@@ -378,7 +380,7 @@ int saves_get_list(AppState* app, SaveSlot* out_saves, int max_saves) {
     // Копируем в выходной массив (читаем файлы заново для получения полных данных)
     int count = (file_count < max_saves) ? file_count : max_saves;
     for (int i = 0; i < count; ++i) {
-        SaveSlot save;
+        SaveSlot save{};
         if (read_and_validate_save(files[i].filename, app->playerName, &save)) {
             out_saves[i] = save;
         }
@@ -403,14 +405,12 @@ bool saves_delete_by_index(AppState* app, int index) {
         if (strncmp(findData.cFileName, "save_", 5) != 0) continue;
 
         // Читаем и валидируем
-        SaveSlot save;
+        SaveSlot save{};
         if (!read_and_validate_save(findData.cFileName, app->playerName, &save)) continue;
 
-        if (file_count < 1024) {
-            strncpy_s(files[file_count].filename, findData.cFileName, MAX_PATH_LEN);
-            files[file_count].timestamp = save.timestamp;
-            file_count++;
-        }
+        strncpy_s(files[file_count].filename, findData.cFileName, MAX_PATH_LEN);
+        files[file_count].timestamp = save.timestamp;
+        file_count++;
     } while (FindNextFileA(hFind, &findData) && file_count < 1024);
 
     FindClose(hFind);
@@ -445,14 +445,12 @@ bool saves_load_by_index(AppState* app, int index) {
         if (strncmp(findData.cFileName, "save_", 5) != 0) continue;
 
         // Читаем и валидируем
-        SaveSlot save;
+        SaveSlot save{};
         if (!read_and_validate_save(findData.cFileName, app->playerName, &save)) continue;
 
-        if (file_count < 1024) {
-            strncpy_s(files[file_count].filename, findData.cFileName, MAX_PATH_LEN);
-            files[file_count].timestamp = save.timestamp;
-            file_count++;
-        }
+        strncpy_s(files[file_count].filename, findData.cFileName, MAX_PATH_LEN);
+        files[file_count].timestamp = save.timestamp;
+        file_count++;
     } while (FindNextFileA(hFind, &findData) && file_count < 1024);
 
     FindClose(hFind);
