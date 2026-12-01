@@ -8,7 +8,6 @@
 #include <windows.h>
 #include <cstdio>
 #include <cstring>
-#include <cstdlib>
 
 // Вспомогательная функция: запись символа и атрибута в буфер
 static inline void write_cell(CHAR_INFO* buffer, int width, int x, int y, char c, WORD attr) {
@@ -151,12 +150,12 @@ void renderer_set_font_mode(AppState* app, bool isLargeFont) {
 
 // Загрузка шрифта из файла (96 символов 32..127, каждый 6x6)
 bool font_load_from_file(AppState* app, const char* filename) {
-    HANDLE hFile = CreateFileA(filename, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE hFile = CreateFileA(filename, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return false;
 
     FontAtlas* font = &app->game.font;
     DWORD read;
-    BOOL result = ReadFile(hFile, font->chars, sizeof(FontChar) * FONT_TOTAL_CHARS, &read, NULL);
+    BOOL result = ReadFile(hFile, font->chars, sizeof(FontChar) * FONT_TOTAL_CHARS, &read, nullptr);
     CloseHandle(hFile);
 
     if (!result || read != sizeof(FontChar) * FONT_TOTAL_CHARS) return false;
@@ -168,7 +167,7 @@ bool font_load_from_file(AppState* app, const char* filename) {
 void font_draw_char(AppState* app, int x, int y, char c, WORD color) {
     FontAtlas* font = &app->game.font;
     if (!font->loaded) return;
-    unsigned char uc = static_cast<unsigned char>(c);
+    auto uc = static_cast<unsigned char>(c);
     if (uc < 32 || uc > 127) return;
 
     const FontChar* fc = &font->chars[uc - 32];
@@ -264,7 +263,7 @@ CHAR_INFO* renderer_get_buffer(AppState* /*app*/) {
     return g_backBuffer;
 }
 
-void renderer_draw_char(AppState* app, int x, int y, char c, WORD color) {
+void renderer_draw_char(const AppState* app, int x, int y, char c, WORD color) {
     // Обычный текст (для спрайтов игры)
     int bufX = app->offsetX + x;
     int bufY = app->offsetY + y;
@@ -274,7 +273,7 @@ void renderer_draw_char(AppState* app, int x, int y, char c, WORD color) {
     }
 }
 
-void renderer_draw_str(AppState* app, int x, int y, const char* str, WORD color) {
+void renderer_draw_str(const AppState* app, int x, int y, const char* str, WORD color) {
     int bufX = app->offsetX + x;
     int bufY = app->offsetY + y;
 
@@ -285,7 +284,7 @@ void renderer_draw_str(AppState* app, int x, int y, const char* str, WORD color)
     }
 }
 
-void renderer_draw_sprite(AppState* app, int x, int y, const char* sprite[], int lines, WORD color) {
+void renderer_draw_sprite(const AppState* app, int x, int y, const char* sprite[], int lines, WORD color) {
     for (int i = 0; i < lines; ++i) {
         if (sprite[i]) {
             renderer_draw_str(app, x, y + i, sprite[i], color);
@@ -293,7 +292,7 @@ void renderer_draw_sprite(AppState* app, int x, int y, const char* sprite[], int
     }
 }
 
-void renderer_draw_sprite_transparent(AppState* app, int x, int y, const char* sprite[], int lines, WORD color, char transparent_char) {
+void renderer_draw_sprite_transparent(const AppState* app, int x, int y, const char* sprite[], int lines, WORD color, char transparent_char) {
     for (int i = 0; i < lines; ++i) {
         if (!sprite[i]) continue;
         const char* line = sprite[i];
@@ -311,7 +310,7 @@ void renderer_draw_sprite_transparent(AppState* app, int x, int y, const char* s
     }
 }
 
-void renderer_draw_frame(AppState* app) {
+void renderer_draw_frame(const AppState* app) {
     int left = app->offsetX;
     int right = app->offsetX + app->playWidth - 1;
     int top = app->offsetY;
@@ -433,9 +432,12 @@ void renderer_draw_powerups(AppState* app) {
             case POWERUP_TRIPLE_DIAGONAL:
                 sprite = SPRITE_POWERUP_TRIPLE_DIAGONAL;
                 break;
+            case POWERUP_NONE:
+            default:
+                break;
         }
 
-        if (sprite) {
+        if (sprite) { // я не знаю почему компилятор при наличии default и остального пишет что всегда true :(
             renderer_draw_sprite_transparent(app, p->x - 1, p->y - 1, sprite, SPRITE_POWERUP_H, COL_POWERUP, ' ');
         }
     }
@@ -447,7 +449,7 @@ void renderer_draw_ui(AppState* app) {
     // Обычный текст — 1 символ = 1 ячейка. play_width ~300 в игровом режиме.
     renderer_draw_str(app, 2, 1, "SCORE:", COL_UI_TEXT);
     char scoreBuf[32];
-    _itoa_s(gs->player.score, scoreBuf, 10);
+    _itoa_s(static_cast<int>(gs->player.score), scoreBuf, 10);
     renderer_draw_str(app, 9, 1, scoreBuf, COL_UI_YELLOW);
 
     renderer_draw_str(app, gs->play_width - 14, 1, "LIVES:", COL_UI_TEXT);
@@ -483,22 +485,12 @@ void renderer_draw_ui(AppState* app) {
         char dBuf[16];
         _itoa_s(gs->player.triple_diagonal_timer / 60, dBuf, 10);
         renderer_draw_str(app, 9, y, dBuf, COL_YELLOW);
-        y++;
     }
 }
 
 void renderer_draw_menu(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
     renderer_draw_frame(app);
-
-    const char* items[MAIN_COUNT] = {
-        "PLAY NORMAL",
-        "PLAY DEFENSE",
-        "HIGH SCORES",
-        "SAVES",
-        "CHANGE NAME",
-        "EXIT GAME"
-    };
 
     // Обычный текст — 1 символ = 1 ячейка. Центрируем по playWidth.
     int titleX = app->playWidth / 2 - 10; // "=== SPACE INVADERS ===" = 21 символ
@@ -511,6 +503,14 @@ void renderer_draw_menu(AppState* app) {
     int startY = app->playHeight / 2 - MAIN_COUNT / 2;
 
     for (int i = 0; i < MAIN_COUNT; ++i) {
+        const char* items[MAIN_COUNT] = {
+            "PLAY NORMAL",
+            "PLAY DEFENSE",
+            "HIGH SCORES",
+            "SAVES",
+            "CHANGE NAME",
+            "EXIT GAME"
+        };
         WORD color = (i == app->menuSelection) ? COL_MENU_SEL : COL_MENU_NORM;
         int itemX = app->playWidth / 2 - static_cast<int>(strlen(items[i])) / 2;
         renderer_draw_str(app, itemX, startY + i, items[i], color);
@@ -521,17 +521,16 @@ void renderer_draw_menu(AppState* app) {
     renderer_draw_str(app, hintX, startY + MAIN_COUNT + 1, hint, COL_UI_TEXT);
 }
 
-void renderer_draw_pause(AppState* app) {
-    const char* items[PAUSE_COUNT] = {
-        "RESUME",
-        "MAIN MENU",
-        "EXIT GAME"
-    };
-
+void renderer_draw_pause(const AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - 7, app->playHeight / 2 - 4, "=== PAUSED ===", COL_MENU_SEL);
 
     int startY = app->playHeight / 2 - PAUSE_COUNT / 2;
     for (int i = 0; i < PAUSE_COUNT; ++i) {
+        const char* items[PAUSE_COUNT] = {
+            "RESUME",
+            "MAIN MENU",
+            "EXIT GAME"
+        };
         WORD color = (i == app->menuSelection) ? COL_MENU_SEL : COL_UI_TEXT;
         int itemX = app->playWidth / 2 - static_cast<int>(strlen(items[i])) / 2;
         renderer_draw_str(app, itemX, startY + i, items[i], color);
@@ -548,17 +547,16 @@ void renderer_draw_game_over(AppState* app) {
     const char* scoreLabel = "FINAL SCORE:";
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(scoreLabel)) / 2, app->playHeight / 2 - 3, scoreLabel, COL_UI_TEXT);
     char scoreBuf[32];
-    _itoa_s(gs->player.score, scoreBuf, 10);
+    _itoa_s(static_cast<int>(gs->player.score), scoreBuf, 10);
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(scoreBuf)) / 2, app->playHeight / 2 - 2, scoreBuf, COL_UI_YELLOW);
-
-    const char* items[GO_COUNT] = {
-        "RESTART",
-        "MAIN MENU",
-        "EXIT"
-    };
 
     int startY = app->playHeight / 2;
     for (int i = 0; i < GO_COUNT; ++i) {
+        const char* items[GO_COUNT] = {
+            "RESTART",
+            "MAIN MENU",
+            "EXIT"
+        };
         WORD color = (i == app->menuSelection) ? COL_MENU_SEL : COL_UI_TEXT;
         int itemX = app->playWidth / 2 - static_cast<int>(strlen(items[i])) / 2;
         renderer_draw_str(app, itemX, startY + i, items[i], color);
@@ -601,7 +599,7 @@ void renderer_draw_leaderboard(AppState* app) {
     for (int i = 0; i < normal_count && i < maxRows; ++i) {
         int y = 7 + i;
         char scoreBuf[32];
-        _itoa_s(normal_entries[i].score, scoreBuf, 10);
+        _itoa_s(static_cast<int>(normal_entries[i].score), scoreBuf, 10);
         char line[128];
         _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-20s  %s", i + 1, normal_entries[i].name, scoreBuf);
         // Подсвечиваем жёлтым, если имя совпадает с текущим игроком
@@ -613,7 +611,7 @@ void renderer_draw_leaderboard(AppState* app) {
     for (int i = 0; i < defense_count && i < maxRows; ++i) {
         int y = 7 + i;
         char scoreBuf[32];
-        _itoa_s(defense_entries[i].score, scoreBuf, 10);
+        _itoa_s(static_cast<int>(defense_entries[i].score), scoreBuf, 10);
         char line[128];
         _snprintf_s(line, sizeof(line), _TRUNCATE, "%2d.  %-20s  %s", i + 1, defense_entries[i].name, scoreBuf);
         // Подсвечиваем жёлтым, если имя совпадает с текущим игроком
@@ -689,8 +687,6 @@ void renderer_draw_saves(AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(hint)) / 2, app->playHeight - 3, hint, COL_UI_TEXT);
 }
 
-extern char g_nameInput[MAX_NAME_LEN];
-extern int g_nameInputLen;
 
 void renderer_draw_change_name(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
@@ -730,7 +726,7 @@ void renderer_draw_save_preview(AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(msg)) / 2, app->playHeight / 2, msg, COL_MENU_SEL);
 }
 
-void renderer_present(AppState* app) {
+void renderer_present(const AppState* app) {
     // Один буфер — без переключения
     HANDLE hBuf = app->hConsole;
 

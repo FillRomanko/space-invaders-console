@@ -10,16 +10,16 @@ bool renderer_init(AppState* app);
 void renderer_clear(AppState* app, WORD color);
 
 // Отрисовка одного символа в буфер (обычный текст)
-void renderer_draw_char(AppState* app, int x, int y, char c, WORD color);
+void renderer_draw_char(const AppState* app, int x, int y, char c, WORD color);
 
 // Отрисовка строки (обычный текст)
-void renderer_draw_str(AppState* app, int x, int y, const char* str, WORD color);
+void renderer_draw_str(const AppState* app, int x, int y, const char* str, WORD color);
 
 // Отрисовка спрайта (многострочного) - обычный
-void renderer_draw_sprite(AppState* app, int x, int y, const char* sprite[], int lines, WORD color);
+void renderer_draw_sprite(const AppState* app, int x, int y, const char* sprite[], int lines, WORD color);
 
 // Отрисовка спрайта с прозрачностью (пропуск пробелов) - обычный
-void renderer_draw_sprite_transparent(AppState* app, int x, int y, const char* sprite[], int lines, WORD color, char transparent_char);
+void renderer_draw_sprite_transparent(const AppState* app, int x, int y, const char* sprite[], int lines, WORD color, char transparent_char);
 
 // --- НОВОЕ: ASCII Font Sprite System ---
 
@@ -41,7 +41,7 @@ void font_draw_menu(AppState* app, int x, int y, const char* items[], int count,
 // ----------------------------------------
 
 // Отрисовка рамки игрового поля
-void renderer_draw_frame(AppState* app);
+void renderer_draw_frame(const AppState* app);
 
 // Отрисовка игрока
 void renderer_draw_player(AppState* app);
@@ -62,7 +62,7 @@ void renderer_draw_ui(AppState* app);
 void renderer_draw_menu(AppState* app);
 
 // Отрисовка экрана паузы - через font sprite
-void renderer_draw_pause(AppState* app);
+void renderer_draw_pause(const AppState* app);
 
 // Отрисовка экрана Game Over - через font sprite
 void renderer_draw_game_over(AppState* app);
@@ -80,7 +80,7 @@ void renderer_draw_change_name(AppState* app);
 void renderer_draw_save_preview(AppState* app);
 
 // Переключение буферов (показ)
-void renderer_present(AppState* app);
+void renderer_present(const AppState* app);
 
 // Получение указателя на текущий буфер для прямого доступа
 CHAR_INFO* renderer_get_buffer(AppState* app);
