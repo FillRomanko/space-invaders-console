@@ -2,7 +2,6 @@
 #define SPACE_INVADERS_AUDIO_H
 
 #include "../../Include/core/types.h"
-#include <windows.h>
 
 // Идентификаторы звуков
 enum SoundId : uint8_t {

@@ -286,9 +286,6 @@ struct AppState {
     int menuSelection;
     int menuItemCount;
 
-    // Аудио
-    // Будем использовать PlaySound из winmm.lib
-
     // Тайминг
     uint64_t lastFrameTime;
     uint64_t frameCount;
