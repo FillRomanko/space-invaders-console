@@ -28,7 +28,7 @@ static const char* get_leaderboard_file(GameMode mode) {
 // Вспомогательная: читает все записи из файла (без лимита)
 static int read_all_entries(const char* filename, LeaderboardEntry** out_entries) {
     HANDLE hFile = CreateFileA(filename,
-        GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+        GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
 
     if (hFile == INVALID_HANDLE_VALUE) {
         *out_entries = nullptr;
@@ -41,7 +41,7 @@ static int read_all_entries(const char* filename, LeaderboardEntry** out_entries
     int max_possible = static_cast<int>(fileSize.QuadPart / sizeof(LeaderboardEntry));
 
     // Выделяем буфер
-    LeaderboardEntry* entries = static_cast<LeaderboardEntry*>(malloc(max_possible * sizeof(LeaderboardEntry)));
+    auto* entries = static_cast<LeaderboardEntry*>(malloc(max_possible * sizeof(LeaderboardEntry)));
     if (!entries) {
         CloseHandle(hFile);
         *out_entries = nullptr;
@@ -49,9 +49,9 @@ static int read_all_entries(const char* filename, LeaderboardEntry** out_entries
     }
 
     int count = 0;
-    LeaderboardEntry entry;
+    LeaderboardEntry entry{};
     DWORD read;
-    while (ReadFile(hFile, &entry, sizeof(LeaderboardEntry), &read, NULL) && read == sizeof(LeaderboardEntry)) {
+    while (ReadFile(hFile, &entry, sizeof(LeaderboardEntry), &read, nullptr) && read == sizeof(LeaderboardEntry)) {
         saves_decrypt(&entry, sizeof(LeaderboardEntry), LEADERBOARD_KEY, strlen(LEADERBOARD_KEY));
         if (entry.magic == LEADERBOARD_MAGIC) {
             size_t dataSize = offsetof(LeaderboardEntry, checksum);
@@ -68,8 +68,8 @@ static int read_all_entries(const char* filename, LeaderboardEntry** out_entries
 
 // Сравнение для сортировки по убыванию score, при равенстве - по timestamp (старые выше)
 static int compare_entries_desc(const void* a, const void* b) {
-    const LeaderboardEntry* ea = static_cast<const LeaderboardEntry*>(a);
-    const LeaderboardEntry* eb = static_cast<const LeaderboardEntry*>(b);
+    const auto* ea = static_cast<const LeaderboardEntry*>(a);
+    const auto* eb = static_cast<const LeaderboardEntry*>(b);
     if (eb->score > ea->score) return 1;
     if (ea->score > eb->score) return -1;
     // При равном score - старые записи выше (по timestamp)
@@ -86,13 +86,11 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
     int count = read_all_entries(filename, &entries);
 
     // Находим лучший скор текущего игрока (если есть)
-    int best_existing_idx = -1;
     uint32_t best_existing_score = 0;
     for (int i = 0; i < count; ++i) {
         if (strcmp(entries[i].name, name) == 0) {
             if (entries[i].score > best_existing_score) {
                 best_existing_score = entries[i].score;
-                best_existing_idx = i;
             }
         }
     }
@@ -113,7 +111,7 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
     count = write_idx;
 
     // Создаем новую запись
-    LeaderboardEntry newEntry;
+    LeaderboardEntry newEntry{};
     std::memset(&newEntry, 0, sizeof(LeaderboardEntry));
     newEntry.magic = LEADERBOARD_MAGIC;
     strncpy_s(newEntry.name, name, MAX_NAME_LEN);
@@ -124,8 +122,12 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
     newEntry.checksum = saves_checksum(&newEntry, dataSize);
 
     // Добавляем в массив
-    entries = static_cast<LeaderboardEntry*>(realloc(entries, (count + 1) * sizeof(LeaderboardEntry)));
-    if (!entries) return false;
+    auto* new_entries = static_cast<LeaderboardEntry*>(realloc(entries, (count + 1) * sizeof(LeaderboardEntry)));
+    if (!new_entries) {
+        free(entries);
+        return false;
+    } // утечка решена, компиль ошибается
+    entries = new_entries;
     entries[count++] = newEntry;
 
     // Сортируем по убыванию score (при равенстве - старые выше)
@@ -133,7 +135,7 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
 
     // Записываем ВСЕ записи обратно в файл
     HANDLE hFile = CreateFileA(filename,
-        GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+        GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
 
     if (hFile == INVALID_HANDLE_VALUE) {
         free(entries);
@@ -144,7 +146,7 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
         LeaderboardEntry enc = entries[i];
         saves_encrypt(&enc, sizeof(LeaderboardEntry), LEADERBOARD_KEY, strlen(LEADERBOARD_KEY));
         DWORD written;
-        WriteFile(hFile, &enc, sizeof(LeaderboardEntry), &written, NULL);
+        WriteFile(hFile, &enc, sizeof(LeaderboardEntry), &written, nullptr);
     }
 
     CloseHandle(hFile);
