@@ -94,8 +94,6 @@ void game_init_new(AppState* app, GameMode mode) {
     // Инициализируем RNG
     g_rng_state = static_cast<uint32_t>(time(NULL)) ^ static_cast<uint32_t>(GetTickCount64());
 
-    // Звук начала игры
-    audio_play_sound(app, SND_GAME_START);
     audio_play_music(app, MUS_GAME_1);
 }
 
@@ -272,12 +270,10 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
                     gs->player.shield_hitbox_extra = 0;
                     e->active = 0;
                     gs->player.score += 50;
-                    audio_play_sound(app, SND_EXPLOSION);
                     game_update_difficulty(app, static_cast<int16_t>(e->y));
                 } else {
                     // Игрок получает урон: враг исчезает, HP -1, игрок остаётся на месте (как при щите)
                     gs->player.hp--;
-                    audio_play_sound(app, SND_HIT);
                     e->active = 0;
                     gs->player.score += 10; // небольшой бонус за выживание
 
@@ -335,7 +331,6 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
                 b->active = 0;
                 e->active = 0;
                 gs->player.score += 100;
-                audio_play_sound(app, SND_EXPLOSION);
                 game_update_difficulty(app, static_cast<int16_t>(e->y));
 
                 // Шанс выпадения усиления
@@ -360,7 +355,6 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
                 b->active = 0;
                 e->active = 0;
                 gs->player.score += 100;
-                audio_play_sound(app, SND_EXPLOSION);
                 game_update_difficulty(app, static_cast<int16_t>(e->y));
                 if (rng_range(1, 100) <= POWERUP_SPAWN_CHANCE) {
                     game_spawn_powerup(app, static_cast<int16_t>(e->x), static_cast<int16_t>(e->y));
@@ -382,7 +376,6 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
                 b->active = 0;
                 e->active = 0;
                 gs->player.score += 100;
-                audio_play_sound(app, SND_EXPLOSION);
                 game_update_difficulty(app, static_cast<int16_t>(e->y));
                 if (rng_range(1, 100) <= POWERUP_SPAWN_CHANCE) {
                     game_spawn_powerup(app, static_cast<int16_t>(e->x), static_cast<int16_t>(e->y));
@@ -513,8 +506,6 @@ void game_player_shoot(AppState* app) {
             }
         }
     }
-
-    audio_play_sound(app, SND_SHOOT);
 }
 
 void game_spawn_enemy(AppState* app) {
@@ -545,8 +536,6 @@ void game_collect_powerup(AppState* app, int powerup_index) {
     GameState* gs = &app->game;
     PowerUp* p = &gs->powerups[powerup_index];
     Player* pl = &gs->player;
-
-    audio_play_sound(app, SND_POWERUP);
 
     switch (p->type) {
         case POWERUP_SHIELD:
@@ -613,7 +602,6 @@ void game_damage_base(AppState* app) {
 
     if (gs->base_hp > 0) {
         gs->base_hp--;
-        audio_play_sound(app, SND_HIT);
     }
 }
 
@@ -621,7 +609,6 @@ void game_player_death(AppState* app) {
     GameState* gs = &app->game;
 
     gs->player.hp--;
-    audio_play_sound(app, SND_HIT);
 
     if (gs->player.hp <= 0) {
         gs->game_over = 1;

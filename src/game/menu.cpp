@@ -1,7 +1,6 @@
 #include "game/menu.h"
 #include "game/game.h"
 #include "core/types.h"
-#include "audio/audio.h"
 #include "data/save_system.h"
 #include "data/leaderboard.h"
 #include "input/input.h"
@@ -42,19 +41,16 @@ void menu_handle_main(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_UP) || input_is_pressed(input, KEY_W)) {
         if (app->menuSelection > 0) {
             app->menuSelection--;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
     if (input_is_pressed(input, KEY_DOWN) || input_is_pressed(input, KEY_S)) {
         if (app->menuSelection < app->menuItemCount - 1) {
             app->menuSelection++;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
 
     // Выбор
     if (input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) {
-        audio_play_sound(app, SND_MENU_SELECT);
 
         switch (app->menuSelection) {
             case MAIN_PLAY_NORMAL:
@@ -93,18 +89,15 @@ void menu_handle_pause(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_UP) || input_is_pressed(input, KEY_W)) {
         if (app->menuSelection > 0) {
             app->menuSelection--;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
     if (input_is_pressed(input, KEY_DOWN) || input_is_pressed(input, KEY_S)) {
         if (app->menuSelection < app->menuItemCount - 1) {
             app->menuSelection++;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
 
     if (input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) {
-        audio_play_sound(app, SND_MENU_SELECT);
 
         switch (app->menuSelection) {
             case PAUSE_RESUME:
@@ -129,18 +122,15 @@ void menu_handle_game_over(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_UP) || input_is_pressed(input, KEY_W)) {
         if (app->menuSelection > 0) {
             app->menuSelection--;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
     if (input_is_pressed(input, KEY_DOWN) || input_is_pressed(input, KEY_S)) {
         if (app->menuSelection < app->menuItemCount - 1) {
             app->menuSelection++;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
 
     if (input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) {
-        audio_play_sound(app, SND_MENU_SELECT);
 
         switch (app->menuSelection) {
             case GO_RESTART:
@@ -166,7 +156,6 @@ static void menu_return_to_main(AppState* app) {
 
 void menu_handle_highscores(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_ESCAPE) || input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) {
-        audio_play_sound(app, SND_MENU_SELECT);
         menu_return_to_main(app);
     }
 }
@@ -179,18 +168,15 @@ void menu_handle_saves(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_UP) || input_is_pressed(input, KEY_W)) {
         if (app->menuSelection > 0) {
             app->menuSelection--;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
     if (input_is_pressed(input, KEY_DOWN) || input_is_pressed(input, KEY_S)) {
         if (app->menuSelection < app->menuItemCount - 1) {
             app->menuSelection++;
-            audio_play_sound(app, SND_MENU_MOVE);
         }
     }
 
     if ((input_is_pressed(input, KEY_ENTER) || input_is_pressed(input, KEY_SPACE)) && count > 0) {
-        audio_play_sound(app, SND_MENU_SELECT);
         // Загружаем сохранение по индексу
         if (saves_load_by_index(app, app->menuSelection)) {
             // Инициализируем игру из сохранения (запускает игровую музыку)
@@ -204,7 +190,6 @@ void menu_handle_saves(AppState* app, const InputState* input) {
 
     // Удаление сохранения (Delete ключ - VK_DELETE = 0x2E)
     if (input_is_pressed(input, KEY_DELETE) && count > 0) {
-        audio_play_sound(app, SND_MENU_SELECT);
         saves_delete_slot(app, app->menuSelection);
         // После удаления обновляем список
         if (app->menuSelection >= count - 1 && app->menuSelection > 0) {
@@ -213,21 +198,18 @@ void menu_handle_saves(AppState* app, const InputState* input) {
     }
 
     if (input_is_pressed(input, KEY_ESCAPE)) {
-        audio_play_sound(app, SND_MENU_SELECT);
         menu_return_to_main(app);
     }
 }
 
 void menu_handle_change_name(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_ESCAPE)) {
-        audio_play_sound(app, SND_MENU_SELECT);
         g_nameInputLen = 0;
         menu_return_to_main(app);
         return;
     }
 
     if (input_is_pressed(input, KEY_ENTER) && g_nameInputLen > 0) {
-        audio_play_sound(app, SND_MENU_SELECT);
         strncpy_s(app->playerName, g_nameInput, MAX_NAME_LEN);
         strncpy_s(app->game.player_name, g_nameInput, MAX_NAME_LEN);
         // Сбрасываем имя файла автосохранения при смене имени
@@ -241,7 +223,6 @@ void menu_handle_change_name(AppState* app, const InputState* input) {
     if (input_is_pressed(input, KEY_BACKSPACE) && g_nameInputLen > 0) {
         g_nameInputLen--;
         g_nameInput[g_nameInputLen] = 0;
-        audio_play_sound(app, SND_MENU_MOVE);
     }
 
     // Обработка введенных символов
