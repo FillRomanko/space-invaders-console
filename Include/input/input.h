@@ -53,7 +53,5 @@ uint8_t input_is_pressed(const InputState* state, KeyCode key);
 // Проверка удержания клавиши (held down)
 uint8_t input_is_held(const InputState* state, KeyCode key);
 
-// Внутренняя: обновление состояния удержания (вызывается из input_poll)
-void input_update_held_state(const InputState* current, InputState* held_state);
 
 #endif // SPACE_INVADERS_INPUT_H

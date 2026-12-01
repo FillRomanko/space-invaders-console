@@ -88,8 +88,8 @@ void input_poll(AppState* app, InputState* out) {
                 out->mouse_y = rec.Event.MouseEvent.dwMousePosition.Y;
 
                 // Конвертируем в координаты игрового поля
-                out->mouse_x -= app->offsetX;
-                out->mouse_y -= app->offsetY;
+                out->mouse_x = static_cast<int16_t>(out->mouse_x - app->offsetX);
+                out->mouse_y = static_cast<int16_t>(out->mouse_y - app->offsetY);
 
                 if (rec.Event.MouseEvent.dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) {
                     out->mouse_left = 1;
@@ -127,10 +127,4 @@ uint8_t input_is_pressed(const InputState* state, KeyCode key) {
 uint8_t input_is_held(const InputState* state, KeyCode key) {
     if (key >= KEY_COUNT) return 0;
     return state->key_held[key];
-}
-
-void input_update_held_state(const InputState* current, InputState* held_state) {
-    // Эта функция больше не нужна - состояние хранится в g_key_held
-    (void)current;
-    (void)held_state;
 }
