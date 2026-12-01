@@ -32,7 +32,7 @@ static char g_musicPath[MAX_PATH_LEN];
 
 bool audio_init(AppState* /*app*/) {
     // Инициализируем генератор случайных чисел для выбора музыки
-    srand(static_cast<unsigned>(time(NULL)));
+    srand(static_cast<unsigned>(time(nullptr)));
 
     // Проверяем наличие папки audio
     // (в реальности файлы должны быть скопированы пост-билд скриптом)
@@ -46,7 +46,7 @@ void audio_play_sound(AppState* /*app*/, SoundId id) {
     if (!file) return;
 
     // PlaySound с SND_ASYNC | SND_NODEFAULT
-    PlaySoundA(file, NULL, SND_ASYNC | SND_NODEFAULT | SND_FILENAME);
+    PlaySoundA(file, nullptr, SND_ASYNC | SND_NODEFAULT | SND_FILENAME);
 }
 
 void audio_play_music(AppState* /*app*/, MusicId id) {
@@ -54,7 +54,7 @@ void audio_play_music(AppState* /*app*/, MusicId id) {
 
     // Останавливаем текущую музыку
     if (g_currentMusic != MUS_NONE) {
-        PlaySoundA(NULL, NULL, SND_ASYNC); // Останавливает асинхронное воспроизведение
+        PlaySoundA(nullptr, nullptr, SND_ASYNC); // Останавливает асинхронное воспроизведение
     }
 
     if (id == MUS_NONE) {
@@ -81,13 +81,13 @@ void audio_play_music(AppState* /*app*/, MusicId id) {
     strncpy_s(g_musicPath, file, MAX_PATH_LEN);
 
     // PlaySound с SND_LOOP | SND_ASYNC
-    PlaySoundA(file, NULL, SND_ASYNC | SND_LOOP | SND_FILENAME);
+    PlaySoundA(file, nullptr, SND_ASYNC | SND_LOOP | SND_FILENAME);
 
     g_currentMusic = track;
 }
 
 void audio_stop_music(AppState* /*app*/) {
-    PlaySoundA(NULL, NULL, SND_ASYNC);
+    PlaySoundA(nullptr, nullptr, SND_ASYNC);
     g_currentMusic = MUS_NONE;
 }
 
