@@ -2,7 +2,6 @@
 #include "game/game.h"
 #include "core/types.h"
 #include "data/save_system.h"
-#include "data/leaderboard.h"
 #include "input/input.h"
 #include "render/renderer.h"
 #include <cstring>
