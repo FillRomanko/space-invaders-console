@@ -7,305 +7,345 @@
 // ============================================================
 // Константы и ограничения памяти
 // ============================================================
-static constexpr int MAX_PLAY_WIDTH  = 320;  // игровая область (внутри рамки) ~300
-static constexpr int MAX_PLAY_HEIGHT = 180;  // ~150
-static constexpr int MAX_BULLETS        = 112;  // 7 массивов по 16 пуль
-static constexpr int MAX_ENEMIES        = 64;
-static constexpr int MAX_POWERUPS       = 32;
-static constexpr int MAX_SAVES          = 1000;  // effectively unlimited
-static constexpr int MAX_LEADERBOARD    = 25;
-static constexpr int MAX_NAME_LEN       = 32;
-static constexpr int MAX_PATH_LEN       = 260;
+// Максимальные размеры игровой области (внутри рамки).
+// Игровое поле может быть до 320x180 ячеек консоли.
+static constexpr int MAX_PLAY_WIDTH  = 320;   // ширина игровой области в колонках
+static constexpr int MAX_PLAY_HEIGHT = 180;   // высота игровой области в строках
+
+// Максимальное количество игровых объектов (фиксированные массивы без STL).
+// Пули разделены на 3 подмассива по типу (вверх, вверх-вправо, вверх-влево).
+static constexpr int MAX_BULLETS        = 112;  // максимальное количество пуль одновременно
+static constexpr int MAX_ENEMIES        = 64;   // максимум врагов на экране
+static constexpr int MAX_POWERUPS       = 32;   // максимум бонусов (powerups) одновременно
+static constexpr int MAX_SAVES          = 1000; // слотов сохранения
+static constexpr int MAX_LEADERBOARD    = 25;   // записей в таблице рекордов (на режим)
+static constexpr int MAX_NAME_LEN       = 32;   // длина имени игрока в символах
+static constexpr int MAX_PATH_LEN       = 260;  // длина пути к файлу (MAX_PATH в Windows)
+
+// Магические числа для проверки целостности файлов (little-endian).
+// "ISPC" = Space Invaders Player Character / Save
 static constexpr int SAVE_MAGIC         = 0x53504349; // "ISPC" в little-endian
+// "LHSB" = Leaderboard High Scores Board
 static constexpr int LEADERBOARD_MAGIC  = 0x4253484C; // "LHSB"
 
-// ASCII Font sprite dimensions
-static constexpr int FONT_CHAR_W = 6;  // ширина символа в колонках
-static constexpr int FONT_CHAR_H = 6;  // высота символа в строках
-static constexpr int FONT_CHARS_PER_ROW = 16; // 16 символов в строке атласа
-static constexpr int FONT_TOTAL_CHARS = 96;   // 32..127 (printable ASCII)
+// ============================================================
+// Параметры ASCII шрифта (спрайтовый атлас)
+// ============================================================
+// Каждый символ рисуется как блок 6x6 символов консоли.
+// Это позволяет рисовать "большие" буквы из обычных символов консоли.
+static constexpr int FONT_CHAR_W = 6;   // ширина одного символа в колонках консоли
+static constexpr int FONT_CHAR_H = 6;   // высота одного символа в строках консоли
+static constexpr int FONT_CHARS_PER_ROW = 16; // 16 символов в строке атласа (сетка 16x6 = 96)
+static constexpr int FONT_TOTAL_CHARS = 96;   // всего символов: коды 32..127 (печатаемый ASCII)
 
 // ============================================================
-// Цвета (Win32 консольные атрибуты) - ЧЁРНЫЙ ФОН
+// Цвета (Win32 консольные атрибуты) - ЧЁРНЫЙ ФОН везде
 // ============================================================
+// В Win32 консоли цвет кодируется в WORD (16 бит):
+// - младшие 4 бита (0-3)  = цвет переднего плана (текст)
+// - старшие 4 бита (4-7)  = цвет фона
+// - биты 8-15 = не используются (интенсивность и прочее)
+// Сдвиг фона на 4 бита: (bg << 4) | fg
 enum Color : WORD {
-    COL_BLACK       = 0x0000,
-    COL_DARK_BLUE   = 0x0001,
-    COL_DARK_GREEN  = 0x0002,
-    COL_DARK_CYAN   = 0x0003,
-    COL_DARK_RED    = 0x0004,
-    COL_DARK_MAGENTA= 0x0005,
-    COL_DARK_YELLOW = 0x0006,
-    COL_GRAY        = 0x0007,
-    COL_DARK_GRAY   = 0x0008,
-    COL_BLUE        = 0x0009,
-    COL_GREEN       = 0x000A,
-    COL_CYAN        = 0x000B,
-    COL_RED         = 0x000C,
-    COL_MAGENTA     = 0x000D,
-    COL_YELLOW      = 0x000E,
-    COL_WHITE       = 0x000F,
+    // Базовые 16 цветов переднего плана (fg)
+    COL_BLACK       = 0x0000, // чёрный
+    COL_DARK_BLUE   = 0x0001, // тёмно-синий
+    COL_DARK_GREEN  = 0x0002, // тёмно-зелёный
+    COL_DARK_CYAN   = 0x0003, // тёмно-голубой
+    COL_DARK_RED    = 0x0004, // тёмно-красный
+    COL_DARK_MAGENTA= 0x0005, // тёмно-пурпурный
+    COL_DARK_YELLOW = 0x0006, // тёмно-жёлтый (коричневый)
+    COL_GRAY        = 0x0007, // серый (белый в обычном режиме)
+    COL_DARK_GRAY   = 0x0008, // тёмно-серый
+    COL_BLUE        = 0x0009, // синий
+    COL_GREEN       = 0x000A, // зелёный
+    COL_CYAN        = 0x000B, // голубой
+    COL_RED         = 0x000C, // красный
+    COL_MAGENTA     = 0x000D, // пурпурный
+    COL_YELLOW      = 0x000E, // жёлтый
+    COL_WHITE       = 0x000F, // белый (яркий)
 
-    // Комбинированные для ЧЁРНОГО фона
-    COL_MENU_BG     = COL_BLACK << 4,              // чёрный фон меню
-    COL_MENU_SEL    = COL_YELLOW | (COL_BLACK << 4), // жёлтый на чёрном (выбранное)
-    COL_MENU_NORM   = COL_GREEN  | (COL_BLACK << 4), // зелёный на чёрном (обычное)
-    COL_GAME_BG     = COL_BLACK << 4,              // чёрный фон игры
-    COL_PLAYER      = COL_YELLOW | (COL_BLACK << 4), // жёлтый игрок на чёрном
-    COL_ENEMY       = COL_RED    | (COL_BLACK << 4), // красный враг на чёрном
-    COL_ENEMY_GREEN = COL_GREEN  | (COL_BLACK << 4), // зелёные детали врага на чёрном
-    COL_BULLET      = COL_WHITE  | (COL_BLACK << 4), // белая пуля на чёрном
-    COL_POWERUP     = COL_CYAN   | (COL_BLACK << 4), // голубое усиление на чёрном
-    COL_UI_TEXT     = COL_WHITE  | (COL_BLACK << 4), // белый текст UI на чёрном
-    COL_UI_GREEN    = COL_GREEN  | (COL_BLACK << 4), // зелёный текст UI на чёрном
-    COL_UI_YELLOW   = COL_YELLOW | (COL_BLACK << 4), // жёлтый текст UI на чёрном
-    COL_UI_RED      = COL_RED    | (COL_BLACK << 4), // красный текст UI на чёрном
-    COL_FRAME       = COL_WHITE  | (COL_BLACK << 4), // рамка белая на чёрном
+    // Готовые комбинации "цвет_текста | (цвет_фона << 4)" для ЧЁРНОГО фона (0x00)
+    // Фон = COL_BLACK (0), поэтому (COL_BLACK << 4) = 0x00
+    COL_MENU_BG     = COL_BLACK << 4,                   // фон меню: чёрный
+    COL_MENU_SEL    = COL_YELLOW | (COL_BLACK << 4),    // выбранный пункт меню: жёлтый на чёрном
+    COL_MENU_NORM   = COL_GREEN  | (COL_BLACK << 4),    // обычный пункт меню: зелёный на чёрном
+    COL_GAME_BG     = COL_BLACK << 4,                   // фон игры: чёрный
+    COL_PLAYER      = COL_YELLOW | (COL_BLACK << 4),    // игрок: жёлтый на чёрном
+    COL_ENEMY       = COL_RED    | (COL_BLACK << 4),    // враг: красный на чёрном
+    COL_ENEMY_GREEN = COL_GREEN  | (COL_BLACK << 4),    // зелёные детали врага: зелёный на чёрном
+    COL_BULLET      = COL_WHITE  | (COL_BLACK << 4),    // пуля: белая на чёрном
+    COL_POWERUP     = COL_CYAN   | (COL_BLACK << 4),    // бонус: голубой на чёрном
+    COL_UI_TEXT     = COL_WHITE  | (COL_BLACK << 4),    // текст UI: белый на чёрном
+    COL_UI_GREEN    = COL_GREEN  | (COL_BLACK << 4),    // зелёный текст UI
+    COL_UI_YELLOW   = COL_YELLOW | (COL_BLACK << 4),    // жёлтый текст UI
+    COL_UI_RED      = COL_RED    | (COL_BLACK << 4),    // красный текст UI
+    COL_FRAME       = COL_WHITE  | (COL_BLACK << 4),    // рамка игрового поля: белая на чёрном
 };
 
 // ============================================================
-// Типы пуль
+// Типы пуль (направление движения)
 // ============================================================
 enum BulletType : uint8_t {
-    BULLET_NONE   = 0,
-    BULLET_UP     = 1,    // вертикально вверх
-    BULLET_UP_RIGHT = 2,  // вверх-вправо
-    BULLET_UP_LEFT  = 3,  // вверх-влево
+    BULLET_NONE       = 0, // не используется / пусто
+    BULLET_UP         = 1, // летит строго вверх (dy = -1, dx = 0)
+    BULLET_UP_RIGHT   = 2, // летит вверх-вправо (dy = -1, dx = +1)
+    BULLET_UP_LEFT    = 3, // летит вверх-влево  (dy = -1, dx = -1)
 };
 
 // ============================================================
-// Типы усилений
+// Типы усилений (powerups), которые падают с врагов
 // ============================================================
 enum PowerUpType : uint8_t {
-    POWERUP_NONE   = 0,
-    POWERUP_SHIELD = 1,   // щит
-    POWERUP_TRIPLE_STRAIGHT = 2, // тройные прямые
-    POWERUP_TRIPLE_DIAGONAL = 3, // тройные диагональные
+    POWERUP_NONE               = 0, // нет бонуса
+    POWERUP_SHIELD             = 1, // щит: даёт +1 к хитбоксу и защищает от 1 попадания
+    POWERUP_TRIPLE_STRAIGHT    = 2, // тройной выстрел прямо вверх (3 пули одновременно)
+    POWERUP_TRIPLE_DIAGONAL    = 3, // тройной выстрел: центр + диагонали (вверх-влево и вверх-вправо)
 };
 
 // ============================================================
 // Режимы игры
 // ============================================================
 enum GameMode : uint8_t {
-    MODE_NORMAL  = 0,
-    MODE_DEFENSE = 1,
+    MODE_NORMAL  = 0, // классический режим: выживай и набирай очки
+    MODE_DEFENSE = 1, // защита базы: нужно защитить базу (HP)
 };
 
 // ============================================================
-// Состояния меню
+// Состояния меню (какое меню сейчас на экране)
 // ============================================================
 enum MenuState : uint8_t {
-    MENU_MAIN       = 0,
-    MENU_PLAY_NORMAL= 1,
-    MENU_PLAY_DEFENSE = 2,
-    MENU_HIGHSCORES = 3,
-    MENU_SAVES      = 4,
-    MENU_CHANGE_NAME= 5,
-    MENU_EXIT       = 6,
-    MENU_PAUSE      = 7,
-    MENU_GAME_OVER  = 8,
+    MENU_MAIN        = 0, // главное меню
+    MENU_PLAY_NORMAL = 1, // выбор "Играть (Normal)"
+    MENU_PLAY_DEFENSE= 2, // выбор "Играть (Defense)"
+    MENU_HIGHSCORES  = 3, // таблица рекордов
+    MENU_SAVES       = 4, // меню загрузки сохранений
+    MENU_CHANGE_NAME = 5, // смена имени игрока
+    MENU_EXIT        = 6, // выход из игры
+    MENU_PAUSE       = 7, // пауза во время игры
+    MENU_GAME_OVER   = 8, // экран Game Over
 };
 
 // ============================================================
-// Структуры данных (POD, без STL)
+// Структуры данных (POD -- Plain Old Data, без STL, для простого сохранения в файл)
 // ============================================================
 
-// Координата со знаком (int16_t: -32768..32767) - для 300x150
+// Координата со знаком. int16_t = от -32768 до 32767 -- достаточно для 300x150.
+// Используется везде вместо float для детерминизма и простоты.
 struct Vec2 {
-    int16_t x;
-    int16_t y;
+    int16_t x; // горизонтальная координата (колонка)
+    int16_t y; // вертикальная координата (строка)
 };
 
-// Прямоугольник для хитбоксов
+// Прямоугольник для хитбоксов (проверки столкновений).
+// left <= x < right, top <= y < bottom
 struct Rect {
-    int16_t left;
-    int16_t top;
-    int16_t right;
-    int16_t bottom;
+    int16_t left;   // левая граница (включительно)
+    int16_t top;    // верхняя граница (включительно)
+    int16_t right;  // правая граница (исключительно)
+    int16_t bottom; // нижняя граница (исключительно)
 };
 
-// Пуля (в массивах по типам)
+// Пуля -- просто координата + флаг активности.
+// Пули хранятся в отдельных массивах по типам (BULLET_UP, BULLET_UP_RIGHT, BULLET_UP_LEFT).
 struct Bullet {
-    int16_t x;
-    int16_t y;
-    uint8_t active; // 0/1
+    int16_t x;       // текущая колонка
+    int16_t y;       // текущая строка
+    uint8_t active;  // 1 = пуля существует и движется, 0 = слот свободен
 };
 
-// Враг
+// Враг -- позиция, флаг активности, кадр анимации.
 struct Enemy {
-    int16_t x;
-    int16_t y;
-    uint8_t active;
-    uint8_t frame; // для анимации (если понадобится)
+    int16_t x;       // колонка
+    int16_t y;       // строка
+    uint8_t active;  // 1 = враг жив, 0 = слот свободен
+    uint8_t frame;   // номер кадра анимации (0, 1, 2... для переключения спрайтов)
 };
 
-// Усиление
+// Усиление (powerup) -- падает вниз после уничтожения врага.
+// Игрок может подобрать, столкнувшись с ним.
 struct PowerUp {
-    int16_t x;
-    int16_t y;
-    uint8_t type; // PowerUpType
-    uint8_t active;
+    int16_t x;       // колонка
+    int16_t y;       // строка
+    uint8_t type;    // тип: PowerUpType (SHIELD, TRIPLE_STRAIGHT, TRIPLE_DIAGONAL)
+    uint8_t active;  // 1 = существует, 0 = подобрано/исчезло
 };
 
-// Игрок
+// Игрок -- полное состояние корабля игрока.
 struct Player {
-    int16_t x;
-    int16_t y;
-    uint8_t hp;
-    uint8_t max_hp;
-    uint8_t shield_active;      // 0/1
-    uint8_t shield_hitbox_extra; // +1 к хитбоксу при щите
-    uint16_t triple_straight_timer; // тики до конца (0 = нет)
-    uint16_t triple_diagonal_timer; // тики до конца
-    uint32_t score;
-    uint8_t shoot_cooldown;     // кулдаун стрельбы (в кадрах)
+    int16_t x;                    // колонка игрока (центр спрайта)
+    int16_t y;                    // строка игрока (обычно у низа экрана)
+    uint8_t hp;                   // текущие жизни (HP)
+    uint8_t max_hp;               // максимальные жизни (обычно 3)
+    uint8_t shield_active;        // 1 = щит активен, 0 = нет
+    uint8_t shield_hitbox_extra;  // +1 к размеру хитбокса при активном щите (щит визуально больше)
+    uint16_t triple_straight_timer;   // таймер тройного прямого выстрела (в тиках/кадрах, 0 = неактивно)
+    uint16_t triple_diagonal_timer;   // таймер тройного диагонального выстрела (в тиках, 0 = неактивно)
+    uint32_t score;               // набраные очки
+    uint8_t shoot_cooldown;       // кулдаун стрельбы в кадрах (чтобы не стрелять каждый кадр)
 };
 
-// Спрайт ASCII шрифта (6x6 на символ)
+// Один символ ASCII-шрифта: матрица 6x6 символов консоли.
+// data[row][col] -- символ для рисования (например, '#', '.', ' ').
 struct FontChar {
-    char data[FONT_CHAR_H][FONT_CHAR_W];
+    char data[FONT_CHAR_H][FONT_CHAR_W]; // 6 строк по 6 символов
 };
 
-// Атлас шрифта
+// Атлас шрифта: 96 символов (коды 32..127).
+// loaded = 1 после успешной генерации/загрузки.
 struct FontAtlas {
-    FontChar chars[FONT_TOTAL_CHARS]; // 32..127
-    uint8_t loaded;
+    FontChar chars[FONT_TOTAL_CHARS]; // все печатаемые ASCII символы
+    uint8_t loaded;                   // флаг: 1 = шрифт готов к использованию
 };
 
-// Сохранение игры
+// ============================================================
+// Сохранение игры (один слот)
+// ============================================================
+// Вся структура -- POD, записывается в файл целиком (fwrite/fread).
+// Порядок полей важен для совместимости версий.
 struct SaveSlot {
-    uint32_t magic;           // SAVE_MAGIC
-    uint32_t version;         // версия формата
-    uint64_t timestamp;       // время сохранения (FILETIME)
-    char player_name[MAX_NAME_LEN];
-    GameMode mode;
-    Player player;
-    uint16_t enemy_spawn_timer;
-    uint16_t enemy_spawn_interval;
-    uint32_t game_time_ticks; // время игры в тиках
-    uint16_t base_hp;         // для MODE_DEFENSE
-    uint16_t base_max_hp;
-    uint8_t enemy_count;
-    Enemy enemies[MAX_ENEMIES];
-    uint8_t bullet_up_count;
-    Bullet bullets_up[MAX_BULLETS / 7 * 3]; // примерно
-    uint8_t bullet_ur_count;
-    Bullet bullets_ur[MAX_BULLETS / 7 * 2];
-    uint8_t bullet_ul_count;
-    Bullet bullets_ul[MAX_BULLETS / 7 * 2];
-    uint8_t powerup_count;
-    PowerUp powerups[MAX_POWERUPS];
-    uint32_t checksum;        // простая контрольная сумма
+    uint32_t magic;           // SAVE_MAGIC (0x53504349) -- проверка "это наш файл сохранения"
+    uint32_t version;         // версия формата сохранения (для миграций в будущем)
+    uint64_t timestamp;       // время сохранения (FILETIME / GetSystemTimeAsFileTime)
+    char player_name[MAX_NAME_LEN]; // имя игрока на момент сохранения
+    GameMode mode;            // режим игры (NORMAL или DEFENSE)
+    Player player;            // полное состояние игрока
+    uint16_t enemy_spawn_timer;     // таймер до следующего спавна врага
+    uint16_t enemy_spawn_interval;  // интервал спавна (меняется со временем)
+    uint32_t game_time_ticks;       // общее время игры в тиках (для статистики)
+    uint16_t base_hp;               // HP базы (только для MODE_DEFENSE)
+    uint16_t base_max_hp;           // макс. HP базы
+    uint8_t enemy_count;            // сколько врагов активно
+    Enemy enemies[MAX_ENEMIES];     // массив врагов (только первые enemy_count валидны)
+    uint8_t bullet_up_count;        // количество активных пуль типа UP
+    Bullet bullets_up[MAX_BULLETS / 7 * 3];   // пули вверх (~48)
+    uint8_t bullet_ur_count;        // активных пуль UP_RIGHT
+    Bullet bullets_ur[MAX_BULLETS / 7 * 2];   // пули вверх-вправо (~32)
+    uint8_t bullet_ul_count;        // активных пуль UP_LEFT
+    Bullet bullets_ul[MAX_BULLETS / 7 * 2];   // пули вверх-влево (~32)
+    uint8_t powerup_count;          // активных бонусов
+    PowerUp powerups[MAX_POWERUPS]; // массив бонусов
+    uint32_t checksum;              // контрольная сумма (простая сумма байтов) для проверки целостности
 };
 
-// Запись таблицы рекордов
+// ============================================================
+// Запись таблицы рекордов (Leaderboard)
+// ============================================================
 struct LeaderboardEntry {
-    uint32_t magic;           // LEADERBOARD_MAGIC
-    char name[MAX_NAME_LEN];
-    uint32_t score;
-    uint64_t timestamp;
-    GameMode mode;
-    uint32_t checksum;
+    uint32_t magic;           // LEADERBOARD_MAGIC (0x4253484C) -- проверка формата
+    char name[MAX_NAME_LEN];  // имя игрока
+    uint32_t score;           // счёт
+    uint64_t timestamp;       // когда достигнут (FILETIME)
+    GameMode mode;            // в каком режиме
+    uint32_t checksum;        // контрольная сумма
 };
 
-// Игровое состояние (всё в одном месте для простоты сохранения)
+// ============================================================
+// Полное игровое состояние (всё в одном месте для простоты сохранения/загрузки)
+// ============================================================
 struct GameState {
-    // Настройки консоли
-    int play_width;
-    int play_height;
-    int offset_x;
-    int offset_y;
+    // Настройки игровой области внутри консоли
+    int play_width;   // ширина игрового поля в колонках (внутри рамки)
+    int play_height;  // высота игрового поля в строках
+    int offset_x;     // смещение поля по X от левого края консоли (для центрирования)
+    int offset_y;     // смещение поля по Y от верхнего края консоли
 
-    // Текущий режим
+    // Текущий режим игры
     GameMode mode;
 
     // Игрок
     Player player;
 
     // Враги
-    Enemy enemies[MAX_ENEMIES];
-    uint8_t enemy_count;
-    uint16_t enemy_spawn_timer;
-    uint16_t enemy_spawn_interval; // динамический
-    uint16_t enemy_speed_num;      // числитель скорости (fixed point)
-    uint16_t enemy_speed_den;      // знаменатель
-    uint32_t game_time_ticks;
+    Enemy enemies[MAX_ENEMIES];     // массив всех врагов
+    uint8_t enemy_count;            // сколько из них активно
+    uint16_t enemy_spawn_timer;     // обратный отсчёт до следующего спавна
+    uint16_t enemy_spawn_interval;  // текущий интервал спавна (уменьшается со сложностью)
+    uint16_t enemy_speed_num;       // числитель скорости врагов (fixed-point: num/den тиков на клетку)
+    uint16_t enemy_speed_den;       // знаменатель скорости
+    uint32_t game_time_ticks;       // общее время игры в тиках (1 тик = 1 кадр ~1/60 сек)
 
-    // Пули (3 массива по типам)
-    Bullet bullets_up[48];    // вертикальные
-    Bullet bullets_ur[32];    // вверх-вправо
-    Bullet bullets_ul[32];    // вверх-влево
-    uint8_t bullet_up_count;
-    uint8_t bullet_ur_count;
-    uint8_t bullet_ul_count;
+    // Пули (три отдельных массива по типам для простоты итерации)
+    Bullet bullets_up[48];    // вертикальные пули (игрок)
+    Bullet bullets_ur[32];    // диагональные вправо
+    Bullet bullets_ul[32];    // диагональные влево
+    uint8_t bullet_up_count;  // активных в bullets_up
+    uint8_t bullet_ur_count;  // активных в bullets_ur
+    uint8_t bullet_ul_count;  // активных в bullets_ul
 
-    // Усиления
+    // Усиления (powerups)
     PowerUp powerups[MAX_POWERUPS];
     uint8_t powerup_count;
 
-    // База (для MODE_DEFENSE)
-    uint16_t base_hp;
-    uint16_t base_max_hp;
+    // База (только для MODE_DEFENSE)
+    uint16_t base_hp;      // текущее HP базы
+    uint16_t base_max_hp;  // максимальное HP базы
 
-    // Имя игрока
+    // Имя игрока (текущее, может отличаться от сохранённого в слоте)
     char player_name[MAX_NAME_LEN];
 
-    // Флаги
-    uint8_t paused;
-    uint8_t game_over;
-    uint8_t in_menu;
-    uint8_t show_save_preview; // при загрузке сохранения - показать поле и ждать нажатия
+    // Флаги состояния
+    uint8_t paused;              // 1 = игра на паузе
+    uint8_t game_over;           // 1 = игра окончена (показывать Game Over)
+    uint8_t in_menu;             // 1 = мы в меню (не в геймплее)
+    uint8_t show_save_preview;   // 1 = при загрузке сохранения -- показать поле и ждать нажатия клавиши
 
-    // Шрифт
+    // Шрифт (генерируется при старте)
     FontAtlas font;
 };
 
-// Глобальное состояние приложения
+// ============================================================
+// Глобальное состояние приложения (AppState)
+// ============================================================
+// Один экземпляр создаётся в main.cpp и передаётся во все подсистемы.
+// Содержит дескрипторы консоли, ввода, двойную буферизацию, тайминги, настройки.
 struct AppState {
-    // Консоль
-    HANDLE hConsole;
-    HANDLE hBuffer[2];       // двойная буферизация
-    int activeBuffer;
-    CONSOLE_SCREEN_BUFFER_INFO bufferInfo;
-    CONSOLE_FONT_INFOEX fontInfo;
-    int consoleWidth;
-    int consoleHeight;
-    int playWidth;
-    int playHeight;
-    int offsetX;
-    int offsetY;
+    // --- Консоль и двойная буферизация ---
+    HANDLE hConsole;              // дескриптор основной консоли (STD_OUTPUT_HANDLE)
+    HANDLE hBuffer[2];            // два буфера экрана для двойной буферизации (front/back)
+    int activeBuffer;             // индекс текущего back-буфера (0 или 1), куда рисуем
+    CONSOLE_SCREEN_BUFFER_INFO bufferInfo; // информация о размере буфера/окна
+    CONSOLE_FONT_INFOEX fontInfo; // текущий шрифт консоли
+    int consoleWidth;  // ширина консоли в колонках (текущая)
+    int consoleHeight; // высота консоли в строках
+    int playWidth;     // ширина игровой области (внутри рамки)
+    int playHeight;    // высота игровой области
+    int offsetX;       // смещение игрового поля по X
+    int offsetY;       // смещение игрового поля по Y
 
-    // Ввод
-    HANDLE hInput;
-    INPUT_RECORD inputBuffer[32];
-    DWORD inputEvents;
+    // --- Ввод ---
+    HANDLE hInput;                // дескриптор stdin (консольный ввод)
+    INPUT_RECORD inputBuffer[32]; // буфер событий ввода (клавиши, мышь, resize)
+    DWORD inputEvents;            // количество прочитанных событий за кадр
 
-    // Игра
-    GameState game;
-    MenuState menuState;
-    int menuSelection;
-    int menuItemCount;
+    // --- Игра ---
+    GameState game;               // полное игровое состояние
+    MenuState menuState;          // текущее меню
+    int menuSelection;            // выбранный пункт меню (индекс)
+    int menuItemCount;            // всего пунктов в текущем меню
 
-    // Тайминг
-    uint64_t lastFrameTime;
-    uint64_t frameCount;
-    uint32_t ticksPerSecond; // 60
+    // --- Тайминг ---
+    uint64_t lastFrameTime;       // время предыдущего кадра (QueryPerformanceCounter)
+    uint64_t frameCount;          // счётчик кадров с запуска
+    uint32_t ticksPerSecond;      // целевая частота обновления (60 Гц = 60 тиков/сек)
 
-    // Автосохранение
-    uint32_t autosaveTimer;
-    char autosaveFilename[MAX_PATH_LEN]; // имя текущего файла автосохранения
+    // --- Автосохранение ---
+    uint32_t autosaveTimer;       // таймер до следующего автосохранения (в тиках)
+    char autosaveFilename[MAX_PATH_LEN]; // имя файла текущего автосохранения
 
-    // Музыка
-    uint8_t currentMusicTrack;
+    // --- Музыка ---
+    uint8_t currentMusicTrack;    // индекс текущего трека (для смены музыки в меню/игре)
 
-    // Имя игрока (по умолчанию "player1")
-    char playerName[MAX_NAME_LEN];
+    // --- Игрок ---
+    char playerName[MAX_NAME_LEN]; // текущее имя игрока (по умолчанию "player1")
 
-    // Флаг выхода из программы
-    uint8_t shouldExit;
+    // --- Управление ---
+    uint8_t shouldExit;           // 1 = главный цикл должен завершиться (выход из программы)
 
-    // Текущий режим шрифта консоли (для отслеживания смены меню/игра)
-    uint8_t currentFontMode; // 0 = FONT_MODE_MENU, 1 = FONT_MODE_GAME
+    // --- Шрифт консоли ---
+    // Текущий режим шрифта: 0 = FONT_MODE_MENU (крупный), 1 = FONT_MODE_GAME (мелкий).
+    // Нужен для отслеживания, когда мы уже сменили шрифт, чтобы не делать это лишний раз.
+    uint8_t currentFontMode;      // 0 = меню, 1 = игра
 };
 
 #endif // SPACE_INVADERS_TYPES_H
