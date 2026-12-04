@@ -101,6 +101,7 @@ void input_poll(AppState* app, InputState* out);
 // Возвращает 1, если key_pressed[key] == 1, иначе 0.
 // Используйте для разовых действий: меню, выстрел, пауза.
 inline uint8_t input_is_pressed(const InputState* state, KeyCode key) {
+    if (key >= KEY_COUNT) return 0;
     return state->key_pressed[key];
 }
 
@@ -108,6 +109,7 @@ inline uint8_t input_is_pressed(const InputState* state, KeyCode key) {
 // Возвращает 1, если key_held[key] == 1, иначе 0.
 // Используйте для непрерывных действий: движение игрока.
 inline uint8_t input_is_held(const InputState* state, KeyCode key) {
+    if (key >= KEY_COUNT) return 0;
     return state->key_held[key];
 }
 

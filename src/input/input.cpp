@@ -118,13 +118,3 @@ void input_poll(AppState* app, InputState* out) {
     // Копируем текущее состояние удержания
     memcpy(out->key_held, g_key_held, sizeof(g_key_held));
 }
-
-uint8_t input_is_pressed(const InputState* state, KeyCode key) {
-    if (key >= KEY_COUNT) return 0;
-    return state->key_pressed[key];
-}
-
-uint8_t input_is_held(const InputState* state, KeyCode key) {
-    if (key >= KEY_COUNT) return 0;
-    return state->key_held[key];
-}
