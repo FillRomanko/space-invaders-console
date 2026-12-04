@@ -9,21 +9,63 @@
 #include <cstdio>
 #include <cstring>
 
-// Вспомогательная функция: запись символа и атрибута в буфер
+// ============================================================
+// Подсистема рендеринга (Render Subsystem)
+// ============================================================
+// Отвечает за всю отрисовку: бэк-буфер в памяти, спрайты, текст, UI, меню.
+// Использует двойную буферизацию В ПАМЯТИ (g_backBuffer) и ОДИН консольный буфер.
+//
+// Архитектура:
+//   renderer_init()           -- инициализация: скрыть курсор, выделить бэк-буфер, загрузить шрифт
+//   renderer_clear()          -- очистка бэк-буфера цветом фона
+//   renderer_draw_*()         -- примитивы: char, str, sprite, frame
+//   renderer_draw_player/enemies/bullets/powerups/ui -- игровые объекты
+//   renderer_draw_menu/pause/game_over/leaderboard/saves/change_name/save_preview -- меню
+//   renderer_present()        -- WriteConsoleOutputA: бэк-буфер -> консольный буфер (один вызов/кадр)
+//   renderer_update_font()    -- смена шрифта на ОБОИХ буферах двойной буферизации + ресайз бэк-буфера
+//   renderer_set_font_mode()  -- явная установка режима (крупный для меню, мелкий для игры/паузы)
+//   font_load_from_file()     -- загрузка спрайтового шрифта (96 символов 32..127, каждый 6x6)
+//   font_draw_*()             -- отрисовка через спрайтовый шрифт (с фоллбэком на обычный текст)
+//
+// Двойная буферизация в памяти:
+//   g_backBuffer -- один большой CHAR_INFO массив размером консольного буфера.
+//   Каждый кадр: renderer_clear -> draw_* -> renderer_present (WriteConsoleOutputA).
+//   Никакого переключения консольных буферов (hBuffer[0]/[1] не используются).
+//
+// Спрайтовый шрифт (Font Atlas):
+//   Файл assets/sprites/font.bin — 96 структур FontChar (6x6 каждый).
+//   font_draw_char/str/int/menu рисуют "крупными" буквами 6x6.
+//   Если шрифт не загружен — фоллбэк на renderer_draw_str (обычный текст 1x1).
+//
+// Режимы шрифта (console::FontMode):
+//   FONT_MODE_GAME (Consolas 5x8) -- игра, пауза (мелкий, больше помещается)
+//   FONT_MODE_MENU (Consolas 10x20) -- главное меню, рекорды, сохранения, смена имени, game over (крупный)
+//   Переключение происходит в renderer_set_font_mode() при смене состояния меню/игры.
+// -----------------------------------------------------------------------------
+
+// Вспомогательная функция: запись символа и атрибута в буфер с проверкой границ по X.
 static inline void write_cell(CHAR_INFO* buffer, int width, int x, int y, char c, WORD attr) {
     if (x < 0 || x >= width || y < 0) return;
     buffer[y * width + x].Char.AsciiChar = c;
     buffer[y * width + x].Attributes = attr;
 }
 
-// Статические буферы для двойной буферизации (в памяти, не консольные)
+// Статические буферы для двойной буферизации в памяти (не консольные).
+// g_backBuffer выделяется в renderer_init под текущий размер консольного буфера
+// и пересоздаётся при смене шрифта (renderer_update_font / renderer_set_font_mode).
 static CHAR_INFO* g_backBuffer = nullptr;
 static int g_backBufferWidth = 0;
 static int g_backBufferHeight = 0;
 
+// -----------------------------------------------------------------------------
+// Font Mode Management
+// -----------------------------------------------------------------------------
+
 // Обновление шрифта консоли в зависимости от режима (меню/игра).
 // Вызывать в начале кадра ДО renderer_clear.
-// Меняет шрифт на ОБОИХ буферах, пересчитывает playWidth/playHeight/offsetX/offsetY.
+// Меняет шрифт на ОБОИХ буферах двойной буферизации (hBuffer[0] и hBuffer[1]),
+// пересчитывает playWidth/playHeight/offsetX/offsetY и пересоздаёт бэк-буфер в памяти.
+// app -- AppState с хэндлами буферов и текущими размерами.
 void renderer_update_font(AppState* app) {
     // Определяем желаемый режим шрифта.
     // Крупный шрифт (FONT_MODE_MENU) — только для "настоящих" меню.
@@ -96,9 +138,19 @@ void renderer_update_font(AppState* app) {
     app->currentFontMode = static_cast<uint8_t>(desiredMode);
 }
 
+// -----------------------------------------------------------------------------
 // Явная установка режима шрифта (вызывать ТОЛЬКО при смене состояния меню/игры).
-// isLargeFont = true -> крупный шрифт для меню (MENU_MAIN, HIGHSCORES, SAVES, CHANGE_NAME, GAME_OVER)
+// isLargeFont = true  -> крупный шрифт для меню (MENU_MAIN, HIGHSCORES, SAVES, CHANGE_NAME, GAME_OVER)
 // isLargeFont = false -> мелкий шрифт для игры и паузы
+// app         -- AppState
+// isLargeFont -- true: FONT_MODE_MENU (крупный), false: FONT_MODE_GAME (мелкий)
+// Логика:
+//   1. Если режим не менялся — ранний возврат.
+//   2. Меняет шрифт на активном консольном буфере (hConsole) с ресайзом окна.
+//   3. При успехе: обновляет consoleWidth/Height, playWidth/Height, offsetX/Y.
+//   4. Синхронизирует GameState (play_width, play_height, offset_x, offset_y).
+//   5. Пересоздаёт g_backBuffer под новый размер.
+//   6. Запоминает currentFontMode.
 void renderer_set_font_mode(AppState* app, bool isLargeFont) {
     console::FontMode desiredMode = isLargeFont ? console::FONT_MODE_MENU : console::FONT_MODE_GAME;
 
@@ -146,9 +198,15 @@ void renderer_set_font_mode(AppState* app, bool isLargeFont) {
     app->currentFontMode = static_cast<uint8_t>(desiredMode);
 }
 
-// === Font Sprite System ===
+// -----------------------------------------------------------------------------
+// Font Sprite System
+// -----------------------------------------------------------------------------
 
-// Загрузка шрифта из файла (96 символов 32..127, каждый 6x6)
+// Загрузка спрайтового шрифта из бинарного файла.
+// Файл содержит 96 структур FontChar (символы 32..127), каждая 6x6 пикселей.
+// app      -- AppState (шрифт хранится в app->game.font)
+// filename -- путь к файлу (пробуются несколько путей в renderer_init)
+// Возвращает true при успехе, false если файл не найден или размер не совпадает.
 bool font_load_from_file(AppState* app, const char* filename) {
     HANDLE hFile = CreateFileA(filename, GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (hFile == INVALID_HANDLE_VALUE) return false;
@@ -163,7 +221,12 @@ bool font_load_from_file(AppState* app, const char* filename) {
     return true;
 }
 
-// Отрисовка одного символа через спрайт шрифта (6x6)
+// Отрисовка одного символа через спрайтовый шрифт (6x6).
+// app  -- AppState (шрифт в app->game.font)
+// x, y -- координаты в игровой системе (с учётом offsetX/offsetY)
+// c    -- символ (ASCII 32..127)
+// color -- WORD атрибут цвета (foreground | background<<4)
+// Если шрифт не загружен или символ вне диапазона — ничего не делает.
 void font_draw_char(AppState* app, int x, int y, char c, WORD color) {
     FontAtlas* font = &app->game.font;
     if (!font->loaded) return;
@@ -189,7 +252,13 @@ void font_draw_char(AppState* app, int x, int y, char c, WORD color) {
     }
 }
 
-// Отрисовка строки через спрайт шрифта (с фоллбэком на обычный текст)
+// Отрисовка строки через спрайтовый шрифт (с фоллбэком на обычный текст).
+// app   -- AppState
+// x, y  -- координаты в игровой системе
+// str   -- C-строка
+// color -- WORD атрибут цвета
+// Если шрифт загружен: рисует каждый символ через font_draw_char (шаг 7 по X: 6px символ + 1px отступ).
+// Если шрифт НЕ загружен: фоллбэк на renderer_draw_str (обычный текст 1x1).
 void font_draw_str(AppState* app, int x, int y, const char* str, WORD color) {
     FontAtlas* font = &app->game.font;
     if (font->loaded) {
@@ -204,14 +273,26 @@ void font_draw_str(AppState* app, int x, int y, const char* str, WORD color) {
     }
 }
 
-// Отрисовка числа через спрайт шрифта (с фоллбэком)
+// Отрисовка целого числа через спрайтовый шрифт (с фоллбэком).
+// app   -- AppState
+// x, y  -- координаты в игровой системе
+// value -- целое число (преобразуется в строку через _itoa_s)
+// color -- WORD атрибут цвета
 void font_draw_int(AppState* app, int x, int y, int value, WORD color) {
     char buf[32];
     _itoa_s(value, buf, 10);
     font_draw_str(app, x, y, buf, color);
 }
 
-// Отрисовка меню через спрайт шрифта (с фоллбэком)
+// Отрисовка вертикального меню через спрайтовый шрифт (с фоллбэком).
+// app            -- AppState
+// x, y           -- координаты верхнего пункта в игровой системе
+// items          -- массив строк пунктов меню
+// count          -- количество пунктов
+// selected       -- индекс выбранного пункта (подсвечивается selected_color)
+// normal_color   -- цвет невыбранных пунктов
+// selected_color -- цвет выбранного пункта
+// Высота строки: FONT_CHAR_H (6) если шрифт загружен, иначе 1 (обычный текст).
 void font_draw_menu(AppState* app, int x, int y, const char* items[], int count, int selected, WORD normal_color, WORD selected_color) {
     FontAtlas* font = &app->game.font;
     int lineHeight = font->loaded ? FONT_CHAR_H : 1; // обычный текст = 1 строка
@@ -222,7 +303,17 @@ void font_draw_menu(AppState* app, int x, int y, const char* items[], int count,
 }
 
 // ============================================================
+// Core Renderer API
+// ============================================================
 
+// Инициализация подсистемы рендеринга.
+// app -- AppState (должен иметь валидный hConsole от console::InitializeConsole)
+// Действия:
+//   1. Настраивает hBuffer[0] = hConsole, hBuffer[1] = nullptr (один буфер).
+//   2. Скрывает курсор (SetConsoleCursorInfo).
+//   3. Выделяет g_backBuffer в памяти под размер консольного буфера.
+//   4. Пытается загрузить спрайтовый шрифт из assets/sprites/font.bin (несколько путей).
+// Возвращает true (всегда успешно — шрифт не критичен, есть фоллбэк).
 bool renderer_init(AppState* app) {
     // Используем ТОЛЬКО ОДИН консольный буфер (hConsole).
     // Двойная буферизация делается в памяти (g_backBuffer).
@@ -251,6 +342,10 @@ bool renderer_init(AppState* app) {
     return true;
 }
 
+// Очистка бэк-буфера заданным цветом.
+// app  -- AppState (не используется, для единообразия API)
+// color -- WORD атрибут (foreground | background<<4), напр. COL_GAME_BG
+// Заполняет весь g_backBuffer пробелами с заданным атрибутом.
 void renderer_clear(AppState* /*app*/, WORD color) {
     int total = g_backBufferWidth * g_backBufferHeight;
     for (int i = 0; i < total; ++i) {
@@ -259,10 +354,23 @@ void renderer_clear(AppState* /*app*/, WORD color) {
     }
 }
 
+// Получение указателя на бэк-буфер для прямой записи (редко используется).
+// app -- AppState (не используется)
+// Возвращает указатель на g_backBuffer (CHAR_INFO[width*height]).
 CHAR_INFO* renderer_get_buffer(AppState* /*app*/) {
     return g_backBuffer;
 }
 
+// -----------------------------------------------------------------------------
+// Drawing Primitives
+// -----------------------------------------------------------------------------
+
+// Отрисовка одного символа (обычный текст 1x1, для спрайтов игры).
+// app  -- AppState (для offsetX/offsetY)
+// x, y -- координаты в игровой системе (0..playWidth-1, 0..playHeight-1)
+// c    -- ASCII символ
+// color -- WORD атрибут цвета
+// Применяет offsetX/offsetY, проверяет границы g_backBuffer, пишет через write_cell.
 void renderer_draw_char(const AppState* app, int x, int y, char c, WORD color) {
     // Обычный текст (для спрайтов игры)
     int bufX = app->offsetX + x;
@@ -273,6 +381,12 @@ void renderer_draw_char(const AppState* app, int x, int y, char c, WORD color) {
     }
 }
 
+// Отрисовка строки (обычный текст 1x1).
+// app  -- AppState
+// x, y -- координаты в игровой системе
+// str  -- C-строка
+// color -- WORD атрибут цвета
+// Пишет последовательно символы через write_cell с проверкой границ по X.
 void renderer_draw_str(const AppState* app, int x, int y, const char* str, WORD color) {
     int bufX = app->offsetX + x;
     int bufY = app->offsetY + y;
@@ -284,6 +398,13 @@ void renderer_draw_str(const AppState* app, int x, int y, const char* str, WORD 
     }
 }
 
+// Отрисовка спрайта (массива строк) обычным текстом.
+// app   -- AppState
+// x, y  -- координаты левого верхнего угла в игровой системе
+// sprite -- массив строк (каждая строка — одна линия спрайта)
+// lines  -- количество строк
+// color  -- WORD атрибут цвета
+// Вызывает renderer_draw_str для каждой строки со смещением по Y.
 void renderer_draw_sprite(const AppState* app, int x, int y, const char* sprite[], int lines, WORD color) {
     for (int i = 0; i < lines; ++i) {
         if (sprite[i]) {
@@ -292,6 +413,15 @@ void renderer_draw_sprite(const AppState* app, int x, int y, const char* sprite[
     }
 }
 
+// Отрисовка спрайта с прозрачным символом (пропускает transparent_char).
+// app             -- AppState
+// x, y            -- координаты левого верхнего угла в игровой системе
+// sprite          -- массив строк спрайта
+// lines           -- количество строк
+// color           -- WORD атрибут цвета
+// transparent_char -- символ, который НЕ рисуется (прозрачность), напр. ' '
+// Вложенные циклы: по строкам спрайта, внутри — по символам строки.
+// Пропускает transparent_char, пишет остальные через write_cell с проверкой границ.
 void renderer_draw_sprite_transparent(const AppState* app, int x, int y, const char* sprite[], int lines, WORD color, char transparent_char) {
     for (int i = 0; i < lines; ++i) {
         if (!sprite[i]) continue;
@@ -310,6 +440,17 @@ void renderer_draw_sprite_transparent(const AppState* app, int x, int y, const c
     }
 }
 
+// -----------------------------------------------------------------------------
+// Frame & Game Objects
+// -----------------------------------------------------------------------------
+
+// Отрисовка рамки игровой области.
+// app -- AppState (использует offsetX, offsetY, playWidth, playHeight)
+// Рамка рисуется по периметру игровой области:
+//   - Верх/низ: '-' по горизонтали
+//   - Стороны: '|' по вертикали
+//   - Углы: '+'
+// Цвет: COL_FRAME. Проверяет границы g_backBuffer перед каждой записью.
 void renderer_draw_frame(const AppState* app) {
     int left = app->offsetX;
     int right = app->offsetX + app->playWidth - 1;
@@ -343,6 +484,12 @@ void renderer_draw_frame(const AppState* app) {
         write_cell(g_backBuffer, g_backBufferWidth, right, bottom, '+', frameColor);
 }
 
+// Отрисовка игрока (корабля) и щита.
+// app -- AppState (игрок в app->game.player)
+// Спрайт игрока: SPRITE_PLAYER (прозрачный, transparent_char=' ').
+// Позиция: центр спрайта в player.x, player.y.
+// Если shield_active — рисует прямоугольник '#' вокруг корабля (COL_CYAN на чёрном).
+// Размер щита: SPRITE_PLAYER_W/H + 2*shield_hitbox_extra по краям.
 void renderer_draw_player(AppState* app) {
     GameState* gs = &app->game;
     Player* p = &gs->player;
@@ -370,6 +517,14 @@ void renderer_draw_player(AppState* app) {
     }
 }
 
+// Отрисовка всех активных врагов.
+// app -- AppState (враги в app->game.enemies[], count в enemy_count)
+// Для каждого активного врага:
+//   1. Основной спрайт: SPRITE_ENEMY (прозрачный, transparent_char=' ') цвет COL_ENEMY.
+//   2. Зелёная деталь (глаза): SPRITE_ENEMY_GREEN (прозрачный) цвет COL_ENEMY_GREEN.
+//      Рисуется от ТОЙ ЖЕ точки (spriteX, spriteY), что и основной спрайт.
+//      В SPRITE_ENEMY_GREEN первые 2 строки пустые (""), поэтому контент (глаза в строке 2)
+//      идеально совпадает с основным спрайтом при одинаковой позиции левого верхнего угла.
 void renderer_draw_enemies(AppState* app) {
     GameState* gs = &app->game;
 
@@ -389,6 +544,12 @@ void renderer_draw_enemies(AppState* app) {
     }
 }
 
+// Отрисовка всех пуль (три массива: вверх, вправо-вверх, влево-вверх).
+// app -- AppState (пули в bullets_up, bullets_ur, bullets_ul)
+// Пули вверх: символ SPRITE_BULLET (обычно '|' или '^'), цвет COL_BULLET.
+// Пули UR (up-right): символ '/', цвет COL_BULLET.
+// Пули UL (up-left): символ '\\', цвет COL_BULLET.
+// Все пули рисуются через renderer_draw_char (обычный текст 1x1).
 void renderer_draw_bullets(AppState* app) {
     GameState* gs = &app->game;
 
@@ -414,6 +575,13 @@ void renderer_draw_bullets(AppState* app) {
     }
 }
 
+// Отрисовка активных усилий (power-ups).
+// app -- AppState (powerups в app->game.powerups[], count в powerup_count)
+// Для каждого активного:
+//   - Выбирает спрайт по типу: SHIELD, TRIPLE_STRAIGHT, TRIPLE_DIAGONAL.
+//   - Рисует через renderer_draw_sprite_transparent (прозрачный, transparent_char=' ').
+//   - Позиция: p->x - 1, p->y - 1 (центрирование 3x3 спрайта).
+//   - Цвет: COL_POWERUP.
 void renderer_draw_powerups(AppState* app) {
     GameState* gs = &app->game;
 
@@ -443,6 +611,18 @@ void renderer_draw_powerups(AppState* app) {
     }
 }
 
+// -----------------------------------------------------------------------------
+// UI (HUD)
+// -----------------------------------------------------------------------------
+
+// Отрисовка игрового UI (HUD): счёт, жизни, база (defense), активные баффы.
+// app -- AppState
+// Положение:
+//   - SCORE: слева сверху (x=2, y=1), значение жёлтым.
+//   - LIVES: справа сверху (play_width - 14), значение красным.
+//   - BASE (только MODE_DEFENSE): по центру сверху, HP/MAX жёлтым/зелёным.
+//   - Баффы (SHIELD, TRIPLE, DIAG): слева под счётом (y=2,3...), таймеры в секундах (/60).
+// Все тексты через renderer_draw_str (обычный 1x1).
 void renderer_draw_ui(AppState* app) {
     GameState* gs = &app->game;
 
@@ -488,6 +668,13 @@ void renderer_draw_ui(AppState* app) {
     }
 }
 
+// Отрисовка главного меню.
+// app -- AppState
+// Полная перерисовка: clear -> frame -> заголовок -> имя игрока -> пункты меню -> подсказка.
+// Заголовок "=== SPACE INVADERS ===" центрирован по playWidth.
+// Имя игрока центрировано.
+// Пункты меню (MAIN_COUNT=6): центрированы, выбранный = COL_MENU_SEL, остальные = COL_MENU_NORM.
+// Подсказка управления внизу центрирована, COL_UI_TEXT.
 void renderer_draw_menu(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
     renderer_draw_frame(app);
@@ -521,6 +708,11 @@ void renderer_draw_menu(AppState* app) {
     renderer_draw_str(app, hintX, startY + MAIN_COUNT + 1, hint, COL_UI_TEXT);
 }
 
+// Отрисовка меню паузы (поверх игры, без clear).
+// app -- AppState (const, только чтение)
+// Рисует заголовок "=== PAUSED ===" и пункты (RESUME, MAIN MENU, EXIT GAME).
+// Выбранный пункт = COL_MENU_SEL, остальные = COL_UI_TEXT.
+// Не вызывает renderer_clear — игра под меню остаётся видимой.
 void renderer_draw_pause(const AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - 7, app->playHeight / 2 - 4, "=== PAUSED ===", COL_MENU_SEL);
 
@@ -537,6 +729,11 @@ void renderer_draw_pause(const AppState* app) {
     }
 }
 
+// Отрисовка экрана Game Over.
+// app -- AppState
+// Полная перерисовка: clear (COL_GAME_BG) -> frame -> "GAME OVER" (красным) -> FINAL SCORE (жёлтым) -> пункты меню.
+// Пункты (GO_COUNT=3): RESTART, MAIN MENU, EXIT. Выбранный = COL_MENU_SEL, остальные = COL_UI_TEXT.
+// Центрирование по playWidth.
 void renderer_draw_game_over(AppState* app) {
     GameState* gs = &app->game;
     renderer_clear(app, COL_GAME_BG);
@@ -563,6 +760,16 @@ void renderer_draw_game_over(AppState* app) {
     }
 }
 
+// Отрисовка таблицы рекордов (Leaderboard) — две колонки: NORMAL и DEFENSE.
+// app -- AppState
+// Полная перерисовка: clear -> frame -> заголовок -> заголовки колонок -> записи -> ранги игрока -> подсказка.
+// Читает обе таблицы через leaderboard_get (уже отсортированы по убыванию score).
+// Получает ранг текущего игрока через leaderboard_get_rank.
+// Левая колонка: NORMAL MODE, правая: DEFENSE MODE.
+// Формат строки: "NN.  NAME                 SCORE".
+// Имя текущего игрока подсвечивается жёлтым (COL_UI_YELLOW), остальные — COL_UI_TEXT.
+// Максимум строк ограничен высотой экрана (playHeight - 10) и MAX_LEADERBOARD.
+// Внизу: YOUR RANK (NORMAL/DEFENSE) жёлтым, подсказка ESC — COL_UI_TEXT.
 void renderer_draw_leaderboard(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
     renderer_draw_frame(app);
@@ -647,6 +854,13 @@ void renderer_draw_leaderboard(AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(hint)) / 2, app->playHeight - 3, hint, COL_UI_TEXT);
 }
 
+// Отрисовка меню сохранений (список слотов).
+// app -- AppState
+// Полная перерисовка: clear -> frame -> заголовок -> список слотов / "NO SAVES FOUND" -> подсказка.
+// Читает список сохранений через saves_get_list.
+// Формат строки: "NN  PLAYER        DD.MM.YYYY HH:MM  MODE     SCORE".
+// Выбранный слот = COL_MENU_SEL, остальные = COL_UI_TEXT.
+// Подсказка: ENTER=LOAD, DEL=DELETE, ESC=BACK.
 void renderer_draw_saves(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
     renderer_draw_frame(app);
@@ -688,6 +902,12 @@ void renderer_draw_saves(AppState* app) {
 }
 
 
+// Отрисовка экрана смены имени игрока.
+// app -- AppState (использует глобальные g_nameInput, g_nameInputLen для вводимого имени)
+// Полная перерисовка: clear -> frame -> заголовок -> CURRENT name -> NEW name (с подчеркиванием-курсором) -> подсказка.
+// CURRENT: текущее имя (app->playerName), жёлтым.
+// NEW: вводимое имя (g_nameInput), белым. Курсор — '_' в позиции g_nameInputLen, COL_MENU_SEL.
+// Подсказка: TYPE NAME AND PRESS ENTER, ESC TO CANCEL.
 void renderer_draw_change_name(AppState* app) {
     renderer_clear(app, COL_MENU_BG);
     renderer_draw_frame(app);
@@ -713,6 +933,11 @@ void renderer_draw_change_name(AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(hint)) / 2, centerY + 3, hint, COL_UI_TEXT);
 }
 
+// Отрисовка превью сохранения (при загрузке игры — показывает состояние перед продолжением).
+// app -- AppState
+// Полная перерисовка игровой сцены: clear -> frame -> player -> enemies -> bullets -> powerups -> UI.
+// По центру: "PRESS ANY KEY TO RESUME..." (COL_MENU_SEL).
+// Используется когда app.game.show_save_preview = 1 (после загрузки сохранения).
 void renderer_draw_save_preview(AppState* app) {
     renderer_clear(app, COL_GAME_BG);
     renderer_draw_frame(app);
@@ -726,6 +951,19 @@ void renderer_draw_save_preview(AppState* app) {
     renderer_draw_str(app, app->playWidth / 2 - static_cast<int>(strlen(msg)) / 2, app->playHeight / 2, msg, COL_MENU_SEL);
 }
 
+// -----------------------------------------------------------------------------
+// Presentation
+// -----------------------------------------------------------------------------
+
+// Презентация кадра: копирует бэк-буфер в памяти (g_backBuffer) в консольный буфер.
+// app -- AppState (использует hConsole)
+// Один вызов WriteConsoleOutputA за кадр.
+// Параметры:
+//   - hBuf = app->hConsole (активный консольный буфер)
+//   - bufSize = размер g_backBuffer (width x height)
+//   - bufCoord = {0,0} (читаем из начала бэк-буфера)
+//   - writeRegion = весь буфер (0,0 до width-1, height-1)
+// Это единственный вызов Win32 API для вывода на экран за кадр.
 void renderer_present(const AppState* app) {
     // Один буфер — без переключения
     HANDLE hBuf = app->hConsole;
