@@ -68,11 +68,11 @@
 
 // Константы игры
 static constexpr int PLAYER_SPEED = 4;           // клеток за кадр
-static constexpr int BULLET_SPEED = 8;           // клеток за кадр (в 4 раза быстрее игрока)
+static constexpr int BULLET_SPEED = 8;           // клеток за кадр
 static constexpr int ENEMY_BASE_SPEED_NUM = 1;   // базовая скорость врага (числитель)
 static constexpr int ENEMY_BASE_SPEED_DEN = 4;   // знаменатель (1/4 клетки за кадр)
 static constexpr int ENEMY_SPAWN_BASE_INTERVAL = 90;  // базовый интервал спавна (1.5 сек при 60 FPS)
-static constexpr int ENEMY_SPAWN_MIN_INTERVAL = 0;   // минимум интервала спавна (не ускоряем выше базового)
+static constexpr int ENEMY_SPAWN_MIN_INTERVAL = 0;   // минимум интервала спавна
 static constexpr int ENEMY_SPAWN_MAX_INTERVAL = 120;  // максимум интервала спавна (не замедляем сильнее)
 static constexpr int POWERUP_SPAWN_CHANCE = 15;       // % шанс выпадения усиления при убийстве врага
 

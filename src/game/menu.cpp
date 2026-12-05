@@ -37,41 +37,6 @@
 // Глобальный буфер для ввода имени игрока (используется в MENU_CHANGE_NAME).
 char g_nameInput[MAX_NAME_LEN];
 int g_nameInputLen = 0;
-
-// -----------------------------------------------------------------------------
-// Draw Stubs (реальная отрисовка в renderer.cpp)
-// -----------------------------------------------------------------------------
-
-// Заглушка: главное меню рисуется в renderer_draw_menu().
-void menu_draw_main(AppState* /*app*/) {
-    // Рисуется в renderer_draw_menu
-}
-
-// Заглушка: меню паузы рисуется в renderer_draw_pause().
-void menu_draw_pause(AppState* /*app*/) {
-    // Рисуется в renderer_draw_pause
-}
-
-// Заглушка: Game Over рисуется в renderer_draw_game_over().
-void menu_draw_game_over(AppState* /*app*/) {
-    // Рисуется в renderer_draw_game_over
-}
-
-// Заглушка: таблица рекордов рисуется в renderer_draw_leaderboard().
-void menu_draw_highscores(AppState* /*app*/) {
-    // Рисуется в renderer_draw_leaderboard
-}
-
-// Заглушка: список сохранений рисуется в renderer_draw_saves().
-void menu_draw_saves(AppState* /*app*/) {
-    // Рисуется в renderer_draw_saves
-}
-
-// Заглушка: смена имени рисуется в renderer_draw_change_name().
-void menu_draw_change_name(AppState* /*app*/) {
-    // Рисуется в renderer_draw_change_name
-}
-
 // -----------------------------------------------------------------------------
 // Input Handlers
 // -----------------------------------------------------------------------------
