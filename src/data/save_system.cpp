@@ -417,10 +417,8 @@ bool saves_load_file(AppState* app, const char* filename) {
 // app  -- AppState (unused)
 // slot -- номер слота (unused)
 // Всегда возвращает false.
-bool saves_load_slot(const AppState* app, int slot) {
+bool saves_load_slot(const AppState* /*app*/, int /*slot*/) {
     // Переход на новую систему - слоты больше не используются
-    (void)app;
-    (void)slot;
     return false;
 }
 
@@ -485,7 +483,7 @@ static bool read_and_validate_save(const char* filename, const char* player_name
     // Проверяем имя игрока
     if (strcmp(save.player_name, player_name) != 0) return false;
 
-    // я хз как убрать предупреждение
+    // Без понятия как убрать предупреждение
     if (out_save) *out_save = save;
     return true;
 }

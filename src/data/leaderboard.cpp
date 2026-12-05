@@ -202,7 +202,7 @@ bool leaderboard_add_score(AppState* /*app*/, GameMode mode, const char* name, u
     size_t dataSize = offsetof(LeaderboardEntry, checksum);
     newEntry.checksum = saves_checksum(&newEntry, dataSize);
 
-    // Добавляем в массив (realloc может вернуть тот же указатель)
+    // Добавляем в массив (realloc может вернуть тот же указатель), реальной утечки нет
     auto* new_entries = static_cast<LeaderboardEntry*>(realloc(entries, (count + 1) * sizeof(LeaderboardEntry)));
     if (!new_entries) {
         free(entries);

@@ -191,7 +191,6 @@ void game_init_from_save(AppState* app, const SaveSlot* /*save*/) {
 // Главный игровой тик — вызывается каждый кадр (dt ~ 1/60 сек).
 // app   -- AppState
 // input -- InputState (нажатые/удерживаемые клавиши, мышь)
-// dt    -- delta time в секундах (передаётся для будущего использования, сейчас не используется)
 // Логика (порядок важен):
 //   1. Early return если paused/game_over/in_menu/show_save_preview.
 //   2. Инкремент game_time_ticks, автосейв каждые 60 тиков.
@@ -239,9 +238,6 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
     }
 
     // Обновление таймеров баффов
-    if (gs->player.shield_active) {
-        // Щит не имеет таймера, он отключается при попадании
-    }
     if (gs->player.triple_straight_timer > 0) {
         gs->player.triple_straight_timer--;
     }
@@ -269,7 +265,10 @@ void game_tick(AppState* app, const InputState* input, float /*dt*/) {
     // Мышь (если двинулась)
     if (input->mouse_moved) {
         int targetX = input->mouse_x;
-        int targetY = input->mouse_y;
+        // player.y — это низ спрайта (spriteY = player.y - SPRITE_PLAYER_H + 1).
+        // Визуальный центр спрайта по Y: player.y - SPRITE_PLAYER_H/2.
+        // Чтобы центр корабля совпадал с курсором, целевой player.y = mouse_y + SPRITE_PLAYER_H/2.
+        int targetY = input->mouse_y + SPRITE_PLAYER_H / 2;
         dx = (targetX - gs->player.x) / 2;
         dy = (targetY - gs->player.y) / 2;
         // Ограничиваем скорость мышью
@@ -731,6 +730,8 @@ void game_collect_powerup(AppState* app, int powerup_index) {
                 pl->triple_diagonal_timer = TRIPLE_DURATION;
             }
             break;
+        default:
+            break;
     }
 }
 
@@ -767,7 +768,7 @@ void game_update_difficulty(AppState* app, int16_t killed_enemy_y) {
     } else if (diff > 5) {
         // Умер ниже 2/3 - слишком сложно
         if (gs->enemy_spawn_interval < ENEMY_SPAWN_MAX_INTERVAL) {
-            gs->enemy_spawn_interval += 3;
+            gs->enemy_spawn_interval += 1;
         }
     }
 
