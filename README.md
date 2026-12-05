@@ -22,16 +22,7 @@
 *   **Система очков**: За время выживания и уничтожение врагов.
 *   **Пауза и автосохранение**: Автоматическое сохранение состояния раз в секунду.
 *   **Таблица рекордов**: Сохраняется между сессиями.
-
-## Сборка и запуск
-1.  **Требования**: Компилятор MSVC (Visual Studio) или MinGW-w64, CMake 3.15+.
-2.  **Сборка**:
-    ```bash
-    mkdir build && cd build
-    cmake .. -G "Visual Studio 17 2022" # или "MinGW Makefiles"
-    cmake --build . --config Release
-    ```
-    
+ 
 <a href="#Rus">[Русский]</a> | **English**
 <div id="Eng"></div>
 
@@ -56,11 +47,3 @@ To create a high-performance console game using exclusively the Windows API (Win
 * **Scoring System**: For surviving and eliminating enemies.
 * **Pause and Autosave**: Automatically saves the state once per second.
 * **Highscore**: Saved between sessions.
-
-## Build and Run
-1. **Requirements**: MSVC (Visual Studio) or MinGW-w64 compiler, CMake 3.15+.
-2. **Build**:
-```bash
-mkdir build && cd build
-cmake .. -G "Visual Studio 17 2022" # or "MinGW Makefiles"
-cmake --build . --config Release
