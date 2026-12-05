@@ -57,7 +57,7 @@ int main() {
     int winCols = info.srWindow.Right - info.srWindow.Left + 1;
     int winRows = info.srWindow.Bottom - info.srWindow.Top + 1;
 
-    // Use actual console size for play area (minus 2 for border)
+    // Считаем актуальные размеры окна
     int actualPlayWidth = winCols - 2;
     int actualPlayHeight = winRows - 2;
     if (actualPlayWidth < 10) actualPlayWidth = 10;
