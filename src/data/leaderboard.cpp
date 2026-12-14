@@ -134,7 +134,7 @@ static int compare_entries_desc(const void* a, const void* b) {
     const auto* eb = static_cast<const LeaderboardEntry*>(b);
     if (eb->score > ea->score) return 1;
     if (ea->score > eb->score) return -1;
-    // При равном score - старые записи выше (по timestamp)
+    // При равном score - новые записи выше (по timestamp)
     if (eb->timestamp > ea->timestamp) return 1;
     if (ea->timestamp > eb->timestamp) return -1;
     return 0;
