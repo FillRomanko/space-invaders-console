@@ -40,9 +40,6 @@ static const char* musicFiles[MUS_COUNT] = {
     "assets/audio/game3.wav"          // MUS_GAME_3
 };
 
-// Громкость (0..100) — не используется PlaySound (нет API громкости), оставлено для будущего.
-static uint8_t g_volume = 100;
-
 // Текущий воспроизводимый трек (для остановки/переключения).
 static MusicId g_currentMusic = MUS_NONE;
 
